@@ -65,11 +65,12 @@ preferences disable loading animations. Browser cancellation terminates the work
 remains usable after cancellation or invalid replacement files. No storage,
 IndexedDB, service worker or persistence is used.
 
-Default Lekmod metadata loads automatically for unresolved save data. Each
-metadata set contains two SQLite files, about **552 KiB** for the original set
-and **564 KiB** for the newer eight-yield set: ruleset identities, terrain/features,
+Default metadata loads automatically for unresolved save data: a vanilla Brave
+New World set, or one of two Lekmod sets, chosen by the detected save layout. Each
+metadata set contains two SQLite files, about **348 KiB** for vanilla, **552 KiB**
+for the original Lekmod set and **564 KiB** for the newer eight-yield set: ruleset identities, terrain/features,
 routes, colors, unit classifications and English city/civilization/unit/feature names.
-No saved world state, graphics or unrelated game text is included. Values match
+No saved world state, graphics or unrelated game text is included. Lekmod values match
 the caches previously used by the Python workflow; the exact Lekmod release is
 unknown. Source and bundle hashes are recorded in
 `assets/databases/manifest.json`. These defaults are verified with the local save
@@ -82,6 +83,12 @@ Classification and color data are hash/identity checked; a mismatched default
 leaves the independently valid political map usable and shows a notice requesting
 matching databases. An invalid explicit override reports an error and keeps the
 last valid map. Default army extraction failures are also reported.
+
+Vanilla saves (`bnw-vanilla`) and older Lekmod saves (`bnw-six-yield`) store
+identical plots, so they are told apart by their city records, or by their player
+records when no city exists yet. Vanilla numbers its DLC civilizations by which
+packs are installed, so for those saves civilizations are matched by type key and
+their IDs only have to be consistent within the save.
 
 The newer `observed-eight-yield` save layout is detected automatically alongside
 the existing six- and seven-yield layouts. It validates the shifted game header,
@@ -96,7 +103,7 @@ save. Populated v17 conversion-history vectors are not yet supported; their
 optional player data remains unknown. Embedded replay compatibility is still
 limited to the previously validated layouts.
 
-Both metadata sets include natural-wonder flags and localized feature names.
+All metadata sets include natural-wonder flags and localized feature names.
 Recorded wonder tiles appear in every view, with a Natural wonders layer toggle
 and click details. Multi-tile wonders share a label. Terrain alone never implies
 a natural wonder.

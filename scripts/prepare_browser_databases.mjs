@@ -1,12 +1,17 @@
 // Produce small, read-only metadata databases without save state or game assets.
-// node scripts/prepare_browser_databases.mjs ruleset.db localization.db [output]
+// node scripts/prepare_browser_databases.mjs ruleset.db localization.db [output] [name] [description]
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import initSqlJs from "sql.js";
 
-const [rulesetPath, localizationPath, output = "assets/databases"] =
-  process.argv.slice(2);
+const [
+  rulesetPath,
+  localizationPath,
+  output = "assets/databases",
+  name = "Default Lekmod metadata",
+  description = "Lookup values and English names from the caches validated with the local save corpus. Exact Lekmod release is unknown; identity mismatches are rejected.",
+] = process.argv.slice(2);
 if (!rulesetPath || !localizationPath)
   throw new Error(
     "Supply Civ5DebugDatabase.db and Localization-Merged.db paths",
@@ -53,9 +58,8 @@ try {
 }
 await fs.mkdir(output, { recursive: true });
 const manifest = {
-  name: "Default Lekmod metadata",
-  description:
-    "Lookup values and English names from the caches validated with the local save corpus. Exact Lekmod release is unknown; identity mismatches are rejected.",
+  name,
+  description,
   files: {},
 };
 for (const [kind, input, selected] of [

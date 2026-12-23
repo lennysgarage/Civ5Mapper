@@ -233,10 +233,10 @@ remain unknown. A record for an inactive player never makes it an eligible sourc
 Optional `contact` maps target player IDs to verified team-contact booleans;
 missing/null means unknown. Optional `evidence` records culture, player-prefix,
 and following-record boundaries, serialized version and the raw storage scale.
-The supported empirical six- and seven-yield player layouts store player
-culture in hundredths and accumulated influence in whole units. Normalization
-follows the verified getter’s integer division by 100; profile names do not
-imply arbitrary vanilla/mod compatibility.
+The Lekmod player layouts store player culture in hundredths, and vanilla stores
+it in whole units; accumulated influence is always in whole units. Normalization
+follows the verified getter’s integer division by 100 for Lekmod; profile names
+do not imply arbitrary mod compatibility.
 
 `thresholds` contains five strictly increasing integer `values` in exotic,
 familiar, popular, influential, dominant order, `source: "ruleset-database"`,

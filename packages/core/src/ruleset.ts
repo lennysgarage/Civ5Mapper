@@ -34,11 +34,26 @@ export function enrichWorld(input: World, files: Databases): World {
   if (files.ruleset) {
     const db = new SQL.Database(files.ruleset);
     try {
+      // Vanilla numbers its DLC civilizations by which packs are installed, so
+      // those IDs only need to be consistent within the save. Lekmod's roster
+      // is fixed, and every ID has to match its database.
+      const idsVary = world.inspection?.profile === "bnw-vanilla";
+      const savedIds = new Map(),
+        savedKeys = new Map();
       for (const civ of world.civilizations) {
         const row = rows(db, "SELECT ID FROM Civilizations WHERE Type=?", [
           civ.key,
         ])[0];
-        if (!row || row[0] !== civ.rulesetId)
+        if (!savedIds.has(civ.key)) savedIds.set(civ.key, civ.rulesetId);
+        if (!savedKeys.has(civ.rulesetId))
+          savedKeys.set(civ.rulesetId, civ.key);
+        if (
+          !row ||
+          (idsVary
+            ? savedIds.get(civ.key) !== civ.rulesetId ||
+              savedKeys.get(civ.rulesetId) !== civ.key
+            : row[0] !== civ.rulesetId)
+        )
           throw new ParseError(`ruleset civilization ID mismatch: ${civ.key}`);
       }
       const terrains = new Map(rows(db, "SELECT ID,Type FROM Terrains")),

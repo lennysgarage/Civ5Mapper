@@ -67,9 +67,10 @@ export async function enrichBrowserWorld(
   if (!inputs.ruleset && !inputs.localization && !useDefault) return world;
   const url = (name: string) => new URL(name, inputs.assetBase).href;
   const databases =
-    world.inspection?.profile === "observed-eight-yield"
-      ? "databases/eight-yield"
-      : "databases";
+    {
+      "bnw-vanilla": "databases/vanilla",
+      "observed-eight-yield": "databases/eight-yield",
+    }[world.inspection?.profile as string] ?? "databases";
   const files: Databases = {};
   try {
     const [wasm, ruleset, localization] = await Promise.all([

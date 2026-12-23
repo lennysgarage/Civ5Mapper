@@ -62,19 +62,23 @@ for (const [i, fixture] of fixtures.entries())
       return;
     }
     const actual = fn(...args);
-    // The legacy oracle predates the optional newer Lekmod layout attempt.
+    // The legacy oracle predates the vanilla and newer Lekmod layout attempts.
     if (
       fixture.module === "diagnostics" &&
       fixture.function === "layout_diagnostics"
     )
-      actual.set(
-        "profileAttempts",
-        actual
-          .get("profileAttempts")
-          .filter(
-            (attempt) => attempt.get("profile") !== "observed-eight-yield",
-          ),
-      );
+      for (const key of ["profileAttempts", "yieldCountCandidates"])
+        actual.set(
+          key,
+          actual
+            .get(key)
+            .filter(
+              (entry) =>
+                !["bnw-vanilla", "observed-eight-yield"].includes(
+                  entry.get("profile"),
+                ),
+            ),
+        );
     // This legacy Python oracle predates optional territory assignments.
     // Their decoding and failure behavior have dedicated religion tests.
     if (

@@ -105,10 +105,12 @@ matching ruleset tables resolve mod types. Unknown hashes are preserved.
 
 | Profile | Owner offset from record | Yields | City scalar count | City yield vectors | City padding after owners / before name |
 | --- | --- | --- | --- | --- | --- |
-| bnw-six-yield | 55 | 6 | 66 | 16 | 4 / 0 |
+| bnw-vanilla | 55 | 6 | 66 | 16 | 0 / 0 |
+| bnw-six-yield (older Lekmod) | 55 | 6 | 66 | 16 | 4 / 0 |
 | observed-seven-yield | 57 | 7 | 58 | 18 | 0 / 5 |
 
-Auto detection accepts exactly one profile that validates the whole grid.
+Auto detection accepts exactly one profile that validates the whole grid and
+every city.
 The seven-yield profile is empirical for this local collection, **not** a
 general decoder for every modded DLL. Unknown versions/layouts fail.
 
@@ -146,10 +148,39 @@ Localized names and actual saved primary colors resolved for the supplied
 save using copied local cache databases. City-state primary colors may be
 black: optional style overrides can improve presentation without altering facts.
 
+## Vanilla Brave New World
+
+`bnw-six-yield` was first derived from saves that turned out to use an older
+Lekmod DLL. Lekmod's `CvCity::write` adds `m_iMountainScienceYield` after the
+owner fields; the stock SDK source does not, and neither does the shipped
+1.0.3.279 `CvGameCore_Expansion2.dll`, whose write calls were counted. `CvPlot`
+is identical in both. Vanilla saves therefore used to pass plot validation and
+then fail with "0 valid current-state candidates" for their first city.
+
+| | bnw-vanilla | bnw-six-yield |
+| --- | --- | --- |
+| Extra int after city owner fields | no | yes |
+| Player prefix before identity flags | 840 bytes | 908 bytes |
+| Capital ID before identity flags | 240 bytes | 257 bytes |
+| Unit archive strings from unit start | 487 | 507 |
+| Stored player culture | whole units | hundredths |
+
+The player and city values follow SDK declaration order. The unit offset was
+found by requiring exactly one valid record for every plot unit reference.
+Six public vanilla saves were checked: five from patches 1.0.3.142, 1.0.3.144 and
+1.0.3.279, and one from another 1.0.3.279 build whose state header holds one more
+int. All cities, capitals, units, alliances and culture records decode, and all
+names, terrain and units resolve with the bundled vanilla metadata. The save with
+the longer header has no cities, so city records are unverified for that build.
+Those saves are not redistributed; tests use synthetic records.
+
+Gods and Kings and base-game saves use different state versions, and Vox Populi
+uses its own DLL. All three remain unsupported and fail explicitly.
+
 ## Corpus and reproducibility
 
 138 copied saves passed: 135 multiplayer autosaves using observed-seven-yield,
-and three singleplayer saves using bnw-six-yield, at 58×52, 64×28 and 62×50.
+and three singleplayer Lekmod saves using bnw-six-yield, at 58×52, 64×28 and 62×50.
 The supplied save also passed separately. Multiplayer examples are strongly
 correlated snapshots from one game, not 135 independent compatibility cases.
 No real hotseat, vanilla pre-expansion, arbitrary custom DLL or other platform
@@ -309,6 +340,7 @@ The reader supports two explicit empirical archive profiles:
 
 | Existing save profile | Unit version | Archive strings offset from unit start |
 | --- | --- | --- |
+| bnw-vanilla | 9 | 487 |
 | bnw-six-yield | 9 | 507 |
 | observed-seven-yield | 9 | 931 |
 
