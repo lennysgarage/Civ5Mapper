@@ -280,10 +280,11 @@ test("full culture boundary accepts empty notification payloads and rejects owne
     /truncated/,
   );
 });
-test("empirical profile normalizes hundredths and rejects duplicate bounded culture records", () => {
-  for (const [profile, prefixBytes] of [
-    ["bnw-six-yield", 908],
-    ["observed-seven-yield", 1050],
+test("culture uses each layout's stored unit and rejects duplicate bounded records", () => {
+  for (const [profile, prefixBytes, scale] of [
+    ["bnw-vanilla", 840, 1],
+    ["bnw-six-yield", 908, 100],
+    ["observed-seven-yield", 1050, 100],
   ]) {
     const w = fixture(),
       state = Buffer.alloc(18000),
@@ -301,8 +302,8 @@ test("empirical profile normalizes hundredths and rejects duplicate bounded cult
       playerAlive: true,
     };
     state.writeInt32LE(16);
-    state.writeInt32LE(400, 36);
-    state.writeInt32LE(1200, 40);
+    state.writeInt32LE(4 * scale, 36);
+    state.writeInt32LE(12 * scale, 40);
     bytes.copy(state, 1200);
     extractCulture(w, state);
     assert.equal(w.culture.players[0].lifetimeCulture, 12);

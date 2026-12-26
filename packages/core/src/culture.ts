@@ -196,9 +196,9 @@ export function readCultureRecord(
     boundaryEndOffset: r.pos,
   };
 }
-/** Optional empirical six- and seven-yield support, validated on copied saves.
- * This layout stores culture in hundredths, while influence and the culture
- * object's prior lifetime value use whole units (matched DLL getters).
+/** Optional support for the known player layouts, validated on copied saves.
+ * Lekmod stores culture in hundredths and vanilla in whole units. Influence and
+ * the culture object's prior lifetime value always use whole units.
  */
 export function extractCulture(world: World, state: Uint8Array) {
   const fields = world.extraction.fields;
@@ -208,6 +208,7 @@ export function extractCulture(world: World, state: Uint8Array) {
     fields.cultureThresholds =
       "unavailable";
   const prefixBytes = {
+    "bnw-vanilla": 840,
     "bnw-six-yield": 908,
     "observed-seven-yield": 1050,
     "observed-eight-yield": 1046,
@@ -218,6 +219,7 @@ export function extractCulture(world: World, state: Uint8Array) {
     );
     return;
   }
+  const storedScale = world.inspection?.profile === "bnw-vanilla" ? 1 : 100;
   const anchors = world.inspection?.playerIdentities;
   if (!anchors) return;
   const players: CulturePlayer[] = [];
@@ -256,7 +258,7 @@ export function extractCulture(world: World, state: Uint8Array) {
         (world.inspection?.profile === "observed-eight-yield" ? 17 : 16)
     )
       continue;
-    const lifetime = Math.floor(lifetimeRaw / 100);
+    const lifetime = Math.floor(lifetimeRaw / storedScale);
     const anchor = anchors.find((a) => a.id === civ.id);
     const next = [...anchors]
       .filter((a) => a.offset > anchor?.offset)
@@ -301,7 +303,7 @@ export function extractCulture(world: World, state: Uint8Array) {
     }
     const { offset, value } = candidates[0];
     player.lifetimeCulture = lifetime;
-    player.storedCulture = Math.floor(storedRaw / 100);
+    player.storedCulture = Math.floor(storedRaw / storedScale);
     for (const target of world.civilizations.filter(
       (c) => c.kind === "major" && c.id < 22,
     ))
@@ -311,7 +313,7 @@ export function extractCulture(world: World, state: Uint8Array) {
       endOffset: value.endOffset,
       boundaryEndOffset: value.boundaryEndOffset,
       prefixOffset: prefix,
-      storedScale: 100,
+      storedScale,
       version: 6,
     };
   }

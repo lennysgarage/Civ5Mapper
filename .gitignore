@@ -21,4 +21,5 @@ assets/licenses/
 *.db-wal
 !assets/databases/*.db
 !assets/databases/eight-yield/*.db
+!assets/databases/vanilla/*.db
 map.html

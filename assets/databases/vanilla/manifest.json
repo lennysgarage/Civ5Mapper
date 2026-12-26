@@ -1,0 +1,33 @@
+{
+  "name": "Vanilla Brave New World metadata",
+  "description": "Lookup values and English names built by scripts/build_vanilla_databases.mjs from an unmodified Brave New World 1.0.3.279 installation with every civilization pack.",
+  "files": {
+    "ruleset": {
+      "filename": "ruleset.db",
+      "bytes": 131072,
+      "sha256": "b512161a30ac49f8602d303dc70b2490509cd5d819d5422a93349c4164b49d13",
+      "sourceSha256": "66cd16dee0924546c78239d20c84ccd7ac5bbb37184713fe0fd7b4cf5ef34da6",
+      "rows": {
+        "Civilizations": 45,
+        "MinorCivilizations": 58,
+        "Religions": 14,
+        "Terrains": 9,
+        "Features": 25,
+        "Defines": 5,
+        "Routes": 2,
+        "PlayerColors": 106,
+        "Colors": 220,
+        "Units": 148
+      }
+    },
+    "localization": {
+      "filename": "localization.db",
+      "bytes": 225280,
+      "sha256": "4648b410d237f308eb8526b8b477fae77e4e92935e92b28e367b3e09d8df1dfe",
+      "sourceSha256": "66cd16dee0924546c78239d20c84ccd7ac5bbb37184713fe0fd7b4cf5ef34da6",
+      "rows": {
+        "Language_en_US": 2573
+      }
+    }
+  }
+}

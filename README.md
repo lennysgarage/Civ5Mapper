@@ -9,8 +9,10 @@ without the original `.Civ5Map`. This is a validated-format prototype: unknown
 layouts fail explicitly. The migration matches the previous implementation on
 138 copied saves and 59 replay files; 56 replays parse and three legacy formats
 remain unsupported. A turn 132 multiplayer example is bundled for optional
-exploration; other private saves are never bundled. Compact default Lekmod
-metadata supplies names, terrain, colors and military classification.
+exploration; other private saves are never bundled. Unmodified Brave New World
+and Lekmod saves are both supported, and the layout is detected automatically.
+Compact default metadata for each supplies names, terrain, colors and military
+classification. Gods and Kings, base-game and Vox Populi saves are not supported.
 See [format evidence and limitations](docs/feasibility.md).
 
 ## Screenshots
@@ -51,9 +53,9 @@ worker. **Cancel** interrupts that worker and preserves the last valid map.
 Inputs stay in session memory; there are no save upload requests, analytics or
 remote assets. Reloading the page clears the session.
 
-The bundled **Lekmod** lookup databases load automatically with a save, enabling
-readable city names, physical terrain and detailed armies for matching saves.
-For another version, expand **Lekmod databases and replay tools** and select
+The bundled **vanilla** or **Lekmod** lookup databases load automatically to match
+the save, enabling readable city names, physical terrain and detailed armies.
+For another mod or version, expand **Game databases and replay tools** and select
 matching `Civ5DebugDatabase.db` and `Localization-Merged.db` from the game's cache.
 The current map updates automatically while keeping its viewport and filters.
 Unmatched metadata is reported visibly; unresolved units remain unknown and
@@ -101,7 +103,8 @@ civmapper render-save '/path/to/game.Civ5Save' --mode army \
 
 The default output is `artifacts/<save-name>[-physical|-army].png`. Files can
 live anywhere; quote native paths containing spaces. `render-save` automatically
-looks for matching databases in the current directory's `artifacts/ruleset/`.
+looks for matching databases in the current directory's `artifacts/ruleset/`;
+vanilla saves use the bundled vanilla databases in their place.
 `--no-enrichment` disables this lookup; explicit database paths are supported.
 PNG/GIF dependencies are installed with npm and run locally through WASM.
 

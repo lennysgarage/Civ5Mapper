@@ -3,7 +3,7 @@ import { extractCulture } from "./culture.js";
 import * as compat from "./compat.js";
 import { ParseError, Reader, inspect_bytes } from "./save.js";
 import { add_alliances } from "./diplomacy.js";
-import { add_capitals } from "./capitals.js";
+import { add_capitals, player_prefixes_match } from "./capitals.js";
 import {
   extractCityReligions,
   extractReligionCatalog,
@@ -12,12 +12,30 @@ import { extract_units } from "./units.js";
 export let FEATURE_HASHES: any, FEATURE_KEYS: any, PROFILES: any;
 /** Current-state extraction with validated, explicitly limited layout profiles.
 
-Vanilla layout follows SDK serialization evidence. The seven- and eight-yield
-profiles are empirical, validated against local saves; they are not a general
-custom DLL decoder. Unnamed fields are skipped, never given invented meanings.
+`bnw-vanilla` is the unmodified Brave New World DLL and follows SDK
+serialization. `bnw-six-yield` is older Lekmod: its plots are identical, but
+each city stores one extra int (m_iMountainScienceYield) after the owner
+fields. Plots alone cannot tell the two apart, so cities take part in layout
+selection. The seven- and eight-yield profiles are newer Lekmod layouts,
+validated against local saves; none of this is a general custom DLL decoder.
+Unnamed fields are skipped, never given invented meanings.
  */
 
 PROFILES = compat.dict([
+  [
+    "bnw-vanilla",
+    compat.dict([
+      ["ownerOffset", 55],
+      ["routePillageOffset", 50],
+      ["yields", 6],
+      ["cityScalars", 66],
+      ["cityOwnerPadding", 0],
+      ["cityYieldVectors", 16],
+      ["cityNamePadding", 0],
+      // Some 1.0.3.279 builds write one more int near the start of the state.
+      ["alternateHeaderPadding", 4],
+    ]),
+  ],
   [
     "bnw-six-yield",
     compat.dict([
@@ -907,32 +925,56 @@ export function extract_bytes(
     matches = __v54[0];
     errors = __v54[1];
   }
+  // Layouts that share a plot format reuse one decoded grid.
+  const plotResults = new Map<string, any>();
+  let gameHeaderPadding = 0,
+    layoutAssumed = false;
   for (const __v55 of compat.iter(names)) {
     name = __v55;
     if (compat.truth(!compat.has(PROFILES, name))) {
       throw new compat.ParseError("unknown profile " + compat.format(name, ""));
     }
     try {
-      const padding = compat.get(
-        compat.get(PROFILES, name),
-        "gameHeaderPadding",
-        0,
-      );
-      if (
-        compat.get(compat.struct.unpack_from("<I", state, 8 + padding), 0) !==
-        compat.get(compat.get(world, "game"), "turn")
-      )
+      const layout = compat.get(PROFILES, name);
+      const turnMatches = (padding: number) =>
+        compat.get(compat.struct.unpack_from("<I", state, 8 + padding), 0) ===
+        compat.get(compat.get(world, "game"), "turn");
+      const paddings = [
+        compat.get(layout, "gameHeaderPadding", 0),
+        compat.get(layout, "alternateHeaderPadding", null),
+      ].filter((value) => value !== null && turnMatches(value));
+      let padding = paddings[0];
+      if (!paddings.length)
         throw new compat.ParseError(
           "setup/state turn mismatch for this layout",
         );
       {
-        const __v57 = compat.iter(
-          read_plots(state, header, compat.get(PROFILES, name)),
-        );
+        const plotFormat = ["ownerOffset", "routePillageOffset", "yields"]
+          .map((key) => compat.get(layout, key))
+          .join(":");
+        if (!plotResults.has(plotFormat))
+          plotResults.set(plotFormat, read_plots(state, header, layout));
+        const __v57 = compat.iter(plotResults.get(plotFormat));
         tiles = __v57[0];
         diagnostics = __v57[1];
+        const readCities = () =>
+          read_cities(
+            state,
+            tiles,
+            compat.get(diagnostics, "endOffset"),
+            layout,
+            padding,
+          );
+        try {
+          cities = readCities();
+        } catch (error) {
+          // The unshifted int can equal the turn by chance.
+          if (paddings.length < 2) throw error;
+          padding = paddings[1];
+          cities = readCities();
+        }
       }
-      compat.append(matches, [name, tiles, diagnostics]);
+      compat.append(matches, [name, tiles, diagnostics, cities, padding]);
     } catch (__v56) {
       if (__v56 instanceof compat.ParseError) {
         let exc = __v56;
@@ -945,10 +987,28 @@ export function extract_bytes(
       }
     }
   }
+  // Without cities, vanilla and older Lekmod differ only in later player data.
+  if (matches.length > 1) {
+    const confirmed = matches.filter(([name, , diagnostics, cities]) =>
+      player_prefixes_match(
+        state,
+        compat.get(diagnostics, "endOffset"),
+        cities,
+        name,
+      ),
+    );
+    if (confirmed.length === 1) matches = confirmed;
+    else if (matches[1][0] === "bnw-six-yield") {
+      matches = [matches[1]];
+      layoutAssumed = true;
+    }
+  }
   if (compat.truth(!compat.eq(compat.len(matches), 1))) {
     throw new compat.ParseError(
       compat.add(
-        "expected exactly one validated plot layout: ",
+        matches.length
+          ? `ambiguous save layout (${matches.map(([name]) => name).join(", ")}); `
+          : "unsupported save layout; no known vanilla or Lekmod layout matched: ",
         compat.join("; ", errors),
       ),
     );
@@ -958,14 +1018,9 @@ export function extract_bytes(
     name = __v58[0];
     tiles = __v58[1];
     diagnostics = __v58[2];
+    cities = __v58[3];
+    gameHeaderPadding = __v58[4];
   }
-  cities = read_cities(
-    state,
-    tiles,
-    compat.get(diagnostics, "endOffset"),
-    compat.get(PROFILES, name),
-    compat.get(compat.get(PROFILES, name), "gameHeaderPadding", 0),
-  );
   {
     const __v59 = compat.iter([tiles, cities]);
     compat.put(world, "tiles", __v59[0]);
@@ -973,11 +1028,6 @@ export function extract_bytes(
   }
   compat.put(compat.get(world, "inspection"), "plots", diagnostics);
   compat.put(compat.get(world, "inspection"), "profile", name);
-  const gameHeaderPadding = compat.get(
-    compat.get(PROFILES, name),
-    "gameHeaderPadding",
-    0,
-  );
   if (gameHeaderPadding)
     compat.put(
       compat.get(world, "inspection"),
@@ -1153,6 +1203,11 @@ export function extract_bytes(
     "Map location and city records use validated anchors; player serialization is not fully traversed.",
     "City labels may be localization keys; lake status and elimination remain unknown.",
     "Terrain IDs and unresolved feature hashes need the matching ruleset; presentation colors may be defaults.",
+    ...(layoutAssumed
+      ? [
+          "No city or player record separates vanilla from older Lekmod in this save; older Lekmod is assumed.",
+        ]
+      : []),
   ]);
   if (
     compat.truth(

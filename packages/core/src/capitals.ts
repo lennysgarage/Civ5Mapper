@@ -12,6 +12,19 @@ original capital coordinates and founding order never choose the capital.
 
 PLAYER_PROFILES = compat.dict([
   [
+    // SDK CvPlayer::Write: version plus 209 ints before the identity flags;
+    // the capital ID starts the last 60 of them.
+    "bnw-vanilla",
+    compat.dict([
+      ["prefixBytes", 840],
+      ["capitalBack", 240],
+      ["tailInts", 60],
+      ["originalXIndex", 35],
+      ["trailerBooleans", 0],
+      ["yields", 6],
+    ]),
+  ],
+  [
     "bnw-six-yield",
     compat.dict([
       ["prefixBytes", 908],
@@ -46,6 +59,36 @@ PLAYER_PROFILES = compat.dict([
     ]),
   ],
 ]);
+/** Whether every player slot has its version number where this layout expects. */
+export function player_prefixes_match(
+  state: any,
+  minimum: any,
+  cities: any,
+  profile_name: any,
+): boolean {
+  const profile = compat.get(PLAYER_PROFILES, profile_name, null);
+  if (profile === null) return false;
+  try {
+    const anchors = player_anchors(
+      state,
+      minimum,
+      compat.get(profile, "yields"),
+      cities,
+    );
+    return [...compat.iter(anchors)].every((anchor: any) => {
+      const start =
+        compat.get(anchor, "offset") - compat.get(profile, "prefixBytes");
+      return (
+        start >= minimum &&
+        new Reader(state, start).unpack("I") ===
+          compat.get(profile, "playerVersion", 16)
+      );
+    });
+  } catch (error) {
+    if (error instanceof ParseError) return false;
+    throw error;
+  }
+}
 export function read_capital(
   state: any,
   anchor: any,

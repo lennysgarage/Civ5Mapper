@@ -39,7 +39,8 @@ Fallback DejaVu fonts are bundled under their preserved license in
 third_party/fonts-LICENSE.txt. Saves are never distributed as part of the application.
 
 Default browser metadata in assets/databases is a compact lookup subset derived
-from the user-provided Civilization V / Lekmod caches. It contains identities,
+from the user-provided Civilization V / Lekmod caches and, for the vanilla set,
+from an installed copy of Civilization V. It contains identities,
 terrain/route/feature types, RGB values, military attributes and English names,
 without save state, artwork or unrelated game text. Source and output hashes are
 recorded in assets/databases/manifest.json; scripts/prepare_browser_databases.mjs

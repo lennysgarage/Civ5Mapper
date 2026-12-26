@@ -192,6 +192,7 @@ async function renderInput(input: string, o: any, save: boolean) {
       ".png",
   );
   checkOptions(o);
+  const discovered: string[] = [];
   if (save) {
     if (path.extname(input).toLowerCase() !== ".civ5save")
       throw new Error("render-save input must end in .Civ5Save");
@@ -205,7 +206,10 @@ async function renderInput(input: string, o: any, save: boolean) {
         ["localization", "Localization-Merged.db"],
       ]) {
         const local = path.join("artifacts/ruleset", file);
-        if (!o[key] && existsSync(local)) o[key] = local;
+        if (!o[key] && existsSync(local)) {
+          o[key] = local;
+          discovered.push(key);
+        }
       }
   }
   protect(
@@ -225,6 +229,10 @@ async function renderInput(input: string, o: any, save: boolean) {
         units: o.mode === "army",
       })
     : JSON.parse(await readFile(input, "utf8"));
+  // A discovered cache is usually Lekmod's, whose names differ from vanilla.
+  if (world.inspection?.profile === "bnw-vanilla")
+    for (const key of discovered)
+      o[key] = assets(`databases/vanilla/${key}.db`);
   world = await enrich(world, o);
   if (o.turnOneSave)
     world = addTurnOnePlayers(world, await turnOneFile(o.turnOneSave));

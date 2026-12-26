@@ -11,6 +11,7 @@ Uninterpreted archive bytes never acquire invented field meanings.
  */
 
 UNIT_PROFILES = compat.dict([
+  ["bnw-vanilla", 487],
   ["bnw-six-yield", 507],
   ["observed-seven-yield", 931],
   ["observed-eight-yield", 962],
@@ -295,7 +296,7 @@ export function extract_units(world: any, state: any, profile: any): any {
     anchors = player_anchors(
       state,
       compat.get(plots, "endOffset"),
-      profile === "bnw-six-yield"
+      profile === "bnw-six-yield" || profile === "bnw-vanilla"
         ? 6
         : profile === "observed-eight-yield"
           ? 8

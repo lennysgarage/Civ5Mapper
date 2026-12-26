@@ -28,7 +28,19 @@ seven-yield saves continue to use the original set. The layout name describes
 the serialized yield count, not a claimed Lekmod release number; civilization
 identities are still checked before metadata is applied.
 
-Rebuild from source caches with:
+`vanilla/` contains unmodified Brave New World values for `bnw-vanilla` saves.
+The game's caches include any mod installed as DLC, so this set is built from the
+installed game's own XML instead:
+
+```sh
+node scripts/build_vanilla_databases.mjs "/path/to/Sid Meier's Civilization V/Assets"
+node scripts/prepare_browser_databases.mjs \
+  build/vanilla-databases/ruleset-source.db \
+  build/vanilla-databases/localization-source.db \
+  assets/databases/vanilla "Vanilla Brave New World metadata" "<description>"
+```
+
+Rebuild the Lekmod sets from source caches with:
 
 ```sh
 node scripts/prepare_browser_databases.mjs ruleset-source.db localization-source.db

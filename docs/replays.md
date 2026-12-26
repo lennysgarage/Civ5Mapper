@@ -179,7 +179,9 @@ forces, including naval stacks and excluding city-state armies and civilians.
 `civmapper inspect ...` now reports `inspection.layoutDiagnostics`: first plot
 version and offset, each existing profile's full-grid validation result, yield
 counts backed by successful grid validation, and bounded city-prefix version
-candidates. Byte-pattern candidates are explicitly unvalidated research hints;
+candidates. `bnw-vanilla` and `bnw-six-yield` share one plot format, so both
+validate or fail together here; only extraction, which also reads cities, tells
+them apart. Byte-pattern candidates are explicitly unvalidated research hints;
 they never populate world cities or authorize a new profile. A missing map
 anchor leaves these unknown. Save header versions other than 8 still fail.
 This adds diagnosis, **not generic save compatibility**. To support a new DLL,
