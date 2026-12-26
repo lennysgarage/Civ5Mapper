@@ -39,7 +39,7 @@ const toVanillaCity = (city) =>
   ]);
 
 /** One 2x1 save with a single city, assembled from the format fixtures. */
-function save({ cities = true, layout, extraHeaderInt = false, tail = [] }) {
+function save({ cities = true, layout, extraHeaderInt, tail = [] }) {
   const original = decode(fixture("inspect_bytes").args[0]);
   const { world, state } = inspectSave(original, false);
   const map = world.inspection.mapHeader;
@@ -66,8 +66,9 @@ function save({ cities = true, layout, extraHeaderInt = false, tail = [] }) {
   head.writeInt32LE(cities ? 1 : 0, 40);
   const next = Buffer.concat([
     head.subarray(0, 4),
-    ...(extraHeaderInt ? [Buffer.alloc(4)] : []),
-    head.subarray(4),
+    ...(extraHeaderInt === undefined
+      ? [head.subarray(4)]
+      : [head.subarray(4, 8), integer(extraHeaderInt), head.subarray(8)]),
     plots,
     ...(cities ? [layout === vanilla ? toVanillaCity(city) : city] : []),
     ...tail,
@@ -102,10 +103,14 @@ test("vanilla and older Lekmod saves are told apart automatically by their citie
 });
 
 test("vanilla saves with the shifted state header use the shifted city count", () => {
-  const world = extractSave(save({ layout: vanilla, extraHeaderInt: true }));
-  assert.equal(world.inspection.profile, vanilla);
-  assert.equal(world.inspection.gameHeaderPadding, 4);
-  assert.equal(world.cities.length, 1);
+  const { turn } = extractSave(save({ layout: vanilla })).game;
+  // The extra int can also equal the turn by chance.
+  for (const extraHeaderInt of [turn + 1, turn]) {
+    const world = extractSave(save({ layout: vanilla, extraHeaderInt }));
+    assert.equal(world.inspection.profile, vanilla);
+    assert.equal(world.inspection.gameHeaderPadding, 4);
+    assert.equal(world.cities.length, 1);
+  }
   assert.equal(
     extractSave(save({ layout: vanilla })).inspection.gameHeaderPadding,
     undefined,
@@ -127,6 +132,12 @@ test("saves without cities are told apart by their player records", () => {
     const bytes = save({ cities: false, layout, tail });
     assert.equal(extractSave(bytes).inspection.profile, layout);
   }
+});
+
+test("saves without cities or readable player records assume older Lekmod", () => {
+  const { inspection, extraction } = extractSave(save({ cities: false }));
+  assert.equal(inspection.profile, lekmod);
+  assert.ok(extraction.warnings.some((w) => /Lekmod is assumed/.test(w)));
 });
 
 test("saves that match no layout report every attempt", () => {
@@ -302,10 +313,32 @@ test("varying civilization IDs are accepted only for consistent vanilla rosters"
       /ruleset civilization ID mismatch/,
     );
   };
+  rejected((w) => (w.civilizations[0].rulesetId = 5));
   rejected((w) => (w.civilizations[2].rulesetId = 35));
   rejected((w) => (w.civilizations[2].key = "CIVILIZATION_KILWA"));
   rejected((w) => {
     w.civilizations[2].key = "CIVILIZATION_POLAND";
   });
   rejected((w) => (w.inspection.profile = lekmod));
+});
+
+test("bundled vanilla metadata names every feature", async () => {
+  const SQL = await initSqlJs({
+    wasmBinary: fs.readFileSync("assets/wasm/sql-wasm.wasm"),
+  });
+  const read = (name, sql) => {
+    const db = new SQL.Database(
+      fs.readFileSync(`assets/databases/vanilla/${name}.db`),
+    );
+    const values = db.exec(sql)[0].values.flat();
+    db.close();
+    return values;
+  };
+  const tags = new Set(read("localization", "SELECT Tag FROM Language_en_US"));
+  assert.deepEqual(
+    read("ruleset", "SELECT Description FROM Features").filter(
+      (key) => !tags.has(key),
+    ),
+    [],
+  );
 });

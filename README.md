@@ -103,7 +103,8 @@ civmapper render-save '/path/to/game.Civ5Save' --mode army \
 
 The default output is `artifacts/<save-name>[-physical|-army].png`. Files can
 live anywhere; quote native paths containing spaces. `render-save` automatically
-looks for matching databases in the current directory's `artifacts/ruleset/`.
+looks for matching databases in the current directory's `artifacts/ruleset/`;
+vanilla saves use the bundled vanilla databases in their place.
 `--no-enrichment` disables this lookup; explicit database paths are supported.
 PNG/GIF dependencies are installed with npm and run locally through WASM.
 

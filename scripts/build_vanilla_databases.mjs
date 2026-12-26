@@ -8,10 +8,11 @@ import initSqlJs from "sql.js";
 
 const [assets, output = "build/vanilla-databases"] = process.argv.slice(2);
 if (!assets) throw new Error("Supply the Civilization V Assets directory");
-// Load order: base game, civilization packs, Gods and Kings, then Brave New
-// World, whose files replace earlier files with the same name. Other DLC folders
-// (including mods) are ignored.
+// Load order: base game, shared DLC text, civilization packs, Gods and Kings,
+// then Brave New World, whose files replace earlier files with the same name.
+// Other DLC folders (including mods) are ignored.
 const PACKS = [
+  "Shared",
   "DLC_01",
   "DLC_02",
   "DLC_03",

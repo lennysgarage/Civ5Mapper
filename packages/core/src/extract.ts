@@ -927,7 +927,8 @@ export function extract_bytes(
   }
   // Layouts that share a plot format reuse one decoded grid.
   const plotResults = new Map<string, any>();
-  let gameHeaderPadding = 0;
+  let gameHeaderPadding = 0,
+    layoutAssumed = false;
   for (const __v55 of compat.iter(names)) {
     name = __v55;
     if (compat.truth(!compat.has(PROFILES, name))) {
@@ -938,10 +939,12 @@ export function extract_bytes(
       const turnMatches = (padding: number) =>
         compat.get(compat.struct.unpack_from("<I", state, 8 + padding), 0) ===
         compat.get(compat.get(world, "game"), "turn");
-      let padding = compat.get(layout, "gameHeaderPadding", 0);
-      if (!turnMatches(padding))
-        padding = compat.get(layout, "alternateHeaderPadding", padding);
-      if (!turnMatches(padding))
+      const paddings = [
+        compat.get(layout, "gameHeaderPadding", 0),
+        compat.get(layout, "alternateHeaderPadding", null),
+      ].filter((value) => value !== null && turnMatches(value));
+      let padding = paddings[0];
+      if (!paddings.length)
         throw new compat.ParseError(
           "setup/state turn mismatch for this layout",
         );
@@ -954,13 +957,22 @@ export function extract_bytes(
         const __v57 = compat.iter(plotResults.get(plotFormat));
         tiles = __v57[0];
         diagnostics = __v57[1];
-        cities = read_cities(
-          state,
-          tiles,
-          compat.get(diagnostics, "endOffset"),
-          layout,
-          padding,
-        );
+        const readCities = () =>
+          read_cities(
+            state,
+            tiles,
+            compat.get(diagnostics, "endOffset"),
+            layout,
+            padding,
+          );
+        try {
+          cities = readCities();
+        } catch (error) {
+          // The unshifted int can equal the turn by chance.
+          if (paddings.length < 2) throw error;
+          padding = paddings[1];
+          cities = readCities();
+        }
       }
       compat.append(matches, [name, tiles, diagnostics, cities, padding]);
     } catch (__v56) {
@@ -986,6 +998,10 @@ export function extract_bytes(
       ),
     );
     if (confirmed.length === 1) matches = confirmed;
+    else if (matches[1][0] === "bnw-six-yield") {
+      matches = [matches[1]];
+      layoutAssumed = true;
+    }
   }
   if (compat.truth(!compat.eq(compat.len(matches), 1))) {
     throw new compat.ParseError(
@@ -1187,6 +1203,11 @@ export function extract_bytes(
     "Map location and city records use validated anchors; player serialization is not fully traversed.",
     "City labels may be localization keys; lake status and elimination remain unknown.",
     "Terrain IDs and unresolved feature hashes need the matching ruleset; presentation colors may be defaults.",
+    ...(layoutAssumed
+      ? [
+          "No city or player record separates vanilla from older Lekmod in this save; older Lekmod is assumed.",
+        ]
+      : []),
   ]);
   if (
     compat.truth(

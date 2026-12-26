@@ -35,8 +35,8 @@ export function enrichWorld(input: World, files: Databases): World {
     const db = new SQL.Database(files.ruleset);
     try {
       // Vanilla numbers its DLC civilizations by which packs are installed, so
-      // those IDs only need to be consistent within the save. Lekmod's roster
-      // is fixed, and every ID has to match its database.
+      // those IDs only need to be consistent within the save. The base game's
+      // IDs (0-19) and Lekmod's roster are fixed and have to match the database.
       const idsVary = world.inspection?.profile === "bnw-vanilla";
       const savedIds = new Map(),
         savedKeys = new Map();
@@ -49,7 +49,7 @@ export function enrichWorld(input: World, files: Databases): World {
           savedKeys.set(civ.rulesetId, civ.key);
         if (
           !row ||
-          (idsVary
+          (idsVary && row[0] > 19
             ? savedIds.get(civ.key) !== civ.rulesetId ||
               savedKeys.get(civ.rulesetId) !== civ.key
             : row[0] !== civ.rulesetId)

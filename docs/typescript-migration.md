@@ -34,7 +34,7 @@ No new save or replay compatibility is claimed. Supported layouts remain:
 
 | Input | Support and evidence |
 | --- | --- |
-| Save header 8 / state 1 / plots 7 / cities 6 | Two explicit profiles: `bnw-six-yield` and `observed-seven-yield`; current-world output, optional v9 units and errors match on all 138 copied saves |
+| Save header 8 / state 1 / plots 7 / cities 6 | Two explicit profiles: `bnw-six-yield` and `observed-seven-yield`; current-world output, optional v9 units and errors match on all 138 copied saves. `bnw-vanilla` and `observed-eight-yield` were [added later](feasibility.md) |
 | Embedded save replay | Full event/geography JSON matches the previous parser on all 138 copied saves |
 | Standalone replay v1 | Standard and observed extended profiles; identical full JSON for 56 copied replays and identical failures for three unsupported legacy files |
 | `.Civ5Map` v11/v12 | Synthetic binary comparisons; full JSON equality on a real v12 128×80 map |
