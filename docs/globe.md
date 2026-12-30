@@ -17,8 +17,8 @@ without WebGL show the map instead and say why.
 | Reset view | **Reset view** | `0` |
 | Clear selection | Close the card | `Escape` |
 
-The globe turns slowly when a world opens, until you first move it. **Spin** keeps
-it turning while you drag, zoom or fly to places; press it again to stop.
+The globe holds still until you move it. **Spin** turns it slowly, also while you
+drag, zoom or fly to places; press it again to stop.
 
 Zooming in leans the camera toward the horizon. The side panel switches between
 Empires, Terrain, Armies and Religion, finds cities, and spotlights an empire

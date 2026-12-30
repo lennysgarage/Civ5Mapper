@@ -79,7 +79,6 @@ export class Globe {
     el("globe-spin").onclick = () =>
       this.view.setSpin(
         el("globe-spin").getAttribute("aria-pressed") !== "true",
-        true,
       );
     for (const box of el("globe-layers").querySelectorAll("input"))
       box.onchange = () => this.view.setLayer(box.value as Layer, box.checked);
@@ -123,9 +122,7 @@ export class Globe {
     if (faith) this.unavailable.religion = faith;
     if (this.unavailable[this.mode]) this.mode = "political";
     this.view.start();
-    const home = this.view.show(world, style, this.mode, reset);
-    if (home && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-      this.view.setSpin(true);
+    this.view.show(world, style, this.mode, reset);
     if (this.selected)
       this.card(
         world.tiles.find(

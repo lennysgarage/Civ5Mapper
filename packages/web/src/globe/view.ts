@@ -200,8 +200,6 @@ export class GlobeView {
   private last = 0;
   private dirty = true;
   private spinning = false;
-  /** Chosen with the Spin button, so only the button ends it. */
-  private spinKept = false;
   private hovered = "";
 
   constructor(
@@ -342,7 +340,6 @@ export class GlobeView {
 
   // --- Content -------------------------------------------------------------
 
-  /** Returns whether the camera was sent back to its starting view. */
   show(world: World, style: StyleName, mode: GlobeMode, reset: boolean) {
     const old = this.grid;
     const grid = globeGrid(world.game, EVENNESS);
@@ -368,7 +365,6 @@ export class GlobeView {
       this.home(true);
     }
     this.rebuild();
-    return home;
   }
   setMode(mode: GlobeMode) {
     this.mode = mode;
@@ -579,7 +575,6 @@ export class GlobeView {
     this.fly(longitude, latitude, altitude);
   }
   private fly(longitude: number, latitude: number, altitude: number) {
-    this.endIntroSpin();
     this.velocity = [0, 0];
     const turn = Math.PI * 2;
     const delta =
@@ -606,16 +601,12 @@ export class GlobeView {
     );
     this.dirty = true;
   }
-  setSpin(on: boolean, keep = false) {
-    this.spinKept = on && (keep || this.spinKept);
+  /** Off until asked for, and then on until turned off. */
+  setSpin(on: boolean) {
     if (this.spinning === on) return;
     this.spinning = on;
     this.dirty = true;
     this.events.spin(on);
-  }
-  /** The turn shown when a world opens gives way to the first gesture. */
-  private endIntroSpin() {
-    if (!this.spinKept) this.setSpin(false);
   }
   private aim() {
     const [w, h] = this.size;
@@ -897,7 +888,6 @@ export class GlobeView {
       this.targetAltitude = this.altitude;
       if (this.pointers.size === 1) this.moved = 0;
       if (this.pointers.size === 2) this.pinch = spread();
-      this.endIntroSpin();
     });
     canvas.addEventListener("pointermove", (e) => {
       const p = point(e),
@@ -956,7 +946,6 @@ export class GlobeView {
       "wheel",
       (e) => {
         e.preventDefault();
-        this.endIntroSpin();
         const p = point(e),
           before = this.targetAltitude;
         const lines = e.deltaMode === 1 ? 32 : 1;
@@ -991,7 +980,6 @@ export class GlobeView {
       };
       if (!moves[e.key] || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
-      if (e.key !== "Escape") this.endIntroSpin();
       moves[e.key]();
     });
   }
