@@ -242,3 +242,97 @@ export function route_segments(world: any): any {
   }
   return result;
 }
+
+/**
+ * Every pair of adjacent road tiles connects, so a cluster of them draws as a
+ * triangle mesh. This picks the links to leave out: one side of each triangle,
+ * whose other two sides still join its ends. Keys are routeLinkKey().
+ */
+export function redundantRouteLinks(
+  segments: { tiles: number[][]; pillaged: boolean }[],
+): Set<string> {
+  const near = new Map<string, Map<string, boolean>>();
+  const name = ([x, y]: number[]) => `${x},${y}`;
+  for (const { tiles, pillaged } of segments)
+    for (const [a, b] of [tiles, [tiles[1], tiles[0]]].map((t) =>
+      t.map(name),
+    )) {
+      if (!near.has(a)) near.set(a, new Map());
+      near.get(a)!.set(b, pillaged);
+    }
+  /** How many ways a link carries straight on; through roads read best whole. */
+  const through = (a: number[], b: number[]) =>
+    [
+      [a, b],
+      [b, a],
+    ].filter(([from, to]) => {
+      const x = 2 * (2 * to[0] + (to[1] & 1)) - (2 * from[0] + (from[1] & 1)),
+        y = 2 * to[1] - from[1];
+      return near.get(name(to))!.has(name([(x - (y & 1)) / 2, y]));
+    }).length;
+  // A fixed scramble: going tile by tile would comb every mesh the same way.
+  const scramble = (key: string) =>
+    [...key].reduce((n, c) => Math.imul(n ^ c.charCodeAt(0), 16777619), 5381);
+  const links = [
+    ...new Map(segments.map((s) => [routeLinkKey(s.tiles[0], s.tiles[1]), s])),
+  ]
+    .map(([key, link]) => ({
+      key,
+      ...link,
+      rank: [through(link.tiles[0], link.tiles[1]), scramble(key)],
+    }))
+    .sort(
+      (a, b) =>
+        a.rank[0] - b.rank[0] ||
+        a.rank[1] - b.rank[1] ||
+        (a.key < b.key ? -1 : 1),
+    );
+  const dropped = new Set<string>();
+  for (const { key, tiles, pillaged } of links) {
+    const [from, to] = tiles.map((t) => near.get(name(t))!);
+    // Replace a link only with links in the same state.
+    if (
+      ![...from].some(
+        ([tile, state]) => state === pillaged && to.get(tile) === pillaged,
+      )
+    )
+      continue;
+    from.delete(name(tiles[1]));
+    to.delete(name(tiles[0]));
+    dropped.add(key);
+  }
+  return dropped;
+}
+export const routeLinkKey = (a: number[], b: number[]) =>
+  [`${a[0]},${a[1]}`, `${b[0]},${b[1]}`].sort().join("|");
+/** The route segments worth drawing, for the flat map and the globe. */
+export function drawnRoutes(world: { game: any; tiles: any[] }): {
+  kind: string;
+  pillaged: boolean;
+  tiles: number[][];
+  start: [number, number];
+  end: [number, number];
+}[] {
+  const { width, height, wrapX } = world.game;
+  const segments: any[] = compat.unwrap(
+    route_segments(
+      compat.wrapJson({
+        game: { width, height, wrapX },
+        tiles: world.tiles
+          .filter((t) => t.routeKnown)
+          .map(({ x, y, routeKnown, routeId, route, routePillaged }) => ({
+            x,
+            y,
+            routeKnown,
+            routeId: routeId ?? null,
+            route: route ?? null,
+            routePillaged,
+          })),
+      }),
+    ),
+  );
+  const dropped = redundantRouteLinks(segments);
+  return segments.filter(
+    (s) => !dropped.has(routeLinkKey(s.tiles[0], s.tiles[1])),
+  );
+}

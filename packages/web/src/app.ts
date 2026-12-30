@@ -2,6 +2,7 @@ import "./app.css";
 import viewerCss from "../../../assets/viewer.css?raw";
 import viewerJs from "../../../dist/viewer/viewer.js?raw";
 import { renderHtml } from "../../core/src/html.js";
+import { interfaceCss } from "../../core/src/presentation.js";
 import { STYLES } from "../../core/src/styles.js";
 import { renderSvg, captionText, type World } from "../../core/src/index.js";
 import { metadataNeeds } from "../../core/src/browser_metadata.js";
@@ -473,7 +474,14 @@ el("load-replay").onclick = async () => {
     }
   }
 };
+const pageColors = document.head.appendChild(document.createElement("style"));
+/** The page takes its colors from the map style; the viewer frame has its own. */
+function dressPage() {
+  pageColors.textContent = interfaceCss(el("style").value);
+}
+dressPage();
 el("style").onchange = () => {
+  dressPage();
   if (currentWorld && !busy)
     draw(currentWorld, false, undefined, undefined, true);
 };

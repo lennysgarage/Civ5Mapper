@@ -1,10 +1,15 @@
 /** Screen-space labels and badges, drawn on a canvas over the globe. */
 import type { PerspectiveCamera, Vector3 } from "three";
+import { contrast } from "../../../core/src/color.js";
 import type { GlobeGrid } from "../../../core/src/globe.js";
 import type { World } from "../../../core/src/index.js";
-import { detailed_symbol, military_role } from "../../../core/src/military.js";
+import {
+  army_symbol,
+  detailed_symbol,
+  military_role,
+} from "../../../core/src/military.js";
 import { naturalWonderLabelTiles } from "../../../core/src/natural_wonders.js";
-import { army_symbol } from "../../../core/src/render.js";
+import type { Theme } from "../../../core/src/presentation.js";
 
 export interface Marker {
   id: string;
@@ -108,11 +113,6 @@ const smoothstep = (a: number, b: number, x: number) => {
 };
 const clamp = (n: number, low: number, high: number) =>
   Math.max(low, Math.min(high, n));
-const dark = (hex: string) =>
-  [0.299, 0.587, 0.114].reduce(
-    (sum, k, i) => sum + k * parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16),
-    0,
-  ) < 140;
 
 function star(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
   c.beginPath();
@@ -141,8 +141,8 @@ export function drawMarkers(
     height: number;
     pixels: number;
     grid: GlobeGrid;
-    theme: Record<string, any>;
-    stateHalo: string;
+    theme: Theme;
+    stateColor: string;
     layers: Record<string, boolean>;
     mode: string;
     alphas: Map<string, number>;
@@ -210,7 +210,11 @@ export function drawMarkers(
       c.fill();
       c.stroke();
       if (r < 6) continue;
-      const ink = dark(marker.color) ? "#fffaf0" : "#1d2529";
+      const ink =
+        contrast("#fffaf0", marker.color) * 1.15 >=
+        contrast("#1d2529", marker.color)
+          ? "#fffaf0"
+          : "#1d2529";
       c.save();
       c.translate(x, y);
       c.scale(r / 12.5, r / 12.5);
@@ -259,12 +263,12 @@ export function drawMarkers(
         c.fill();
         c.stroke();
         star(c, x, y, r * 0.78);
-        c.fillStyle = "#d39a24";
+        c.fillStyle = theme.star === "ink" ? theme.dark : theme.star;
         c.fill();
       } else if (marker.capital === "city-state") {
         const r = clamp(hex * 0.42, 3, 7);
         diamond(c, x, y, r);
-        c.fillStyle = "#5b4775";
+        c.fillStyle = view.stateColor;
         c.strokeStyle = "#fffaf0";
         c.lineWidth = 1.2;
         c.fill();
@@ -290,7 +294,7 @@ export function drawMarkers(
       view.mode === "army" && marker.need ? marker.need * 2 : marker.need;
     const size =
       (marker.capital === "empire" ? 12.5 : 11) + clamp((hex - 14) / 9, 0, 3.5);
-    c.font = `${marker.kind === "wonder" ? "italic 600" : "600"} ${size}px ${theme.font}`;
+    c.font = `${marker.kind === "wonder" || marker.cityState ? "italic 600" : "600"} ${size}px ${theme.font}`;
     const w = c.measureText(marker.text).width;
     const badge =
       marker.capital === "empire"
@@ -324,8 +328,8 @@ export function drawMarkers(
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.lineWidth = 3.2;
-    c.strokeStyle = marker.cityState ? view.stateHalo : theme.cityHalo;
-    c.fillStyle = theme.city;
+    c.strokeStyle = theme.globe.cityHalo;
+    c.fillStyle = theme.globe.city;
     c.strokeText(marker.text, x, ly);
     c.fillText(marker.text, x, ly);
   }

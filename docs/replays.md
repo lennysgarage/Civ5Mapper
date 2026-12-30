@@ -56,8 +56,8 @@ civmapper render-replay --replay examples/synthetic-replay.json \
   --no-wrap-x --style atlas --captions -o synthetic-captioned.svg
 ```
 
-`--style` accepts installed names (`atlas`, `parchment`, `minimalist`) or a
-custom JSON path; `civmapper styles` lists the presets. `--captions` is disabled
+`--style` accepts installed names (`atlas`, `wall`, `parchment`, `minimalist`,
+`midnight`) or a custom JSON path; `civmapper styles` lists the presets. `--captions` is disabled
 by default. When enabled, both GIF and SVG exports gain a fixed 120 SVG-unit
 panel below the original map. The map's geometry and label placement stay
 unchanged. Every animation frame has the same dimensions, including turns

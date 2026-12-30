@@ -1001,10 +1001,13 @@ try {
     };
     // Switching presets must update the canvas as well as the embedded SVG,
     // and reset preset layer defaults without losing the current map.
-    for (const [preset, ocean] of [
-      ["parchment", "#a3b6ac"],
-      ["minimalist", "#d4e3e8"],
-      ["atlas", "#244b60"],
+    for (const [preset, ocean, backdrop = ocean] of [
+      ["wall", "#b4d5e4"],
+      // The chart is a sheet of paper, so its surroundings are not the sea.
+      ["parchment", "#dfd0a8", "#a98b5a"],
+      ["minimalist", "#e6ecef"],
+      ["midnight", "#0c1722"],
+      ["atlas", "#1f4a63"],
     ]) {
       await evaluate(
         `document.querySelector('#style').value=${JSON.stringify(preset)};document.querySelector('#style').dispatchEvent(new Event('change'))`,
@@ -1017,7 +1020,9 @@ try {
       );
       const rgb =
         "rgb(" +
-        [1, 3, 5].map((i) => parseInt(ocean.slice(i, i + 2), 16)).join(", ") +
+        [1, 3, 5]
+          .map((i) => parseInt(backdrop.slice(i, i + 2), 16))
+          .join(", ") +
         ")";
       assert.equal(appearance.background, rgb);
       assert.equal(appearance.grid, preset !== "minimalist");

@@ -1,19 +1,14 @@
 /**
  * Globe projection and tile presentation, independent of any 3D library.
  *
- * Hexes use the renderer's integer lattice (see VERTICES in render.ts): tile
+ * Hexes use the renderer's integer lattice (see VERTICES in geometry.ts): tile
  * (x, y) is centered at (2x + (y & 1), 3y), y runs north, and one lattice unit
  * is half a hex width across or a quarter hex height up.
  */
 import * as compat from "./compat.js";
-import {
-  DEFAULT_STYLE,
-  PALETTE,
-  type Style,
-  type Tile,
-  type World,
-} from "./index.js";
-import { presentationColor } from "./presentation.js";
+import { mixColor } from "./color.js";
+import { DEFAULT_STYLE, type Style, type Tile, type World } from "./index.js";
+import { THEMES, claimedWater, empireColors } from "./presentation.js";
 import { religionColor, territoryReligion } from "./religion.js";
 import { TERRAIN_COLORS } from "./render.js";
 
@@ -29,7 +24,6 @@ export const HEX_CORNERS: Point[] = [
 ];
 /** Edge numbers by the direction they face. */
 export const HEX_EDGES = { NE: 0, E: 1, SE: 2, SW: 3, W: 4, NW: 5 };
-export const ICE_COLOR = "#eaf2f5";
 
 export interface GlobeGrid {
   width: number;
@@ -149,61 +143,17 @@ export function globeGrid(game: World["game"], evenness = 0): GlobeGrid {
   };
 }
 
-export function mixColor(from: string, to: string, amount: number): string {
-  return (
-    "#" +
-    [1, 3, 5]
-      .map((i) =>
-        Math.round(
-          parseInt(from.slice(i, i + 2), 16) * (1 - amount) +
-            parseInt(to.slice(i, i + 2), 16) * amount,
-        )
-          .toString(16)
-          .padStart(2, "0"),
-      )
-      .join("")
-  );
-}
-
 /** The flat renderer's civilization colors, including allied city-state shades. */
-export function civilizationColors(world: World, style: Style) {
-  const config = { ...DEFAULT_STYLE, ...style };
-  const colors = new Map<number, string>();
-  const civs = [...world.civilizations].sort((a, b) => a.id - b.id);
-  civs.forEach((civ, i) =>
-    colors.set(
-      civ.id,
-      presentationColor(
-        config.colorOverrides[civ.id] ||
-          civ.color ||
-          PALETTE[i % PALETTE.length],
-        config.theme,
-      ),
-    ),
-  );
-  if (config.shadeAlliedCityStates)
-    for (const civ of civs) {
-      if (
-        civ.kind !== "city-state" ||
-        civ.allianceKnown !== true ||
-        !colors.has(civ.ally) ||
-        config.colorOverrides[civ.id]
-      )
-        continue;
-      colors.set(
-        civ.id,
-        mixColor(colors.get(civ.ally)!, "#ffffff", config.allyShade),
-      );
-    }
-  return colors;
-}
+export const civilizationColors = (world: World, style: Style) =>
+  empireColors(world, { ...DEFAULT_STYLE, ...style });
 
 export type GlobeMode = "political" | "physical" | "army" | "religion";
 
 /** Surface color of each tile, following the flat map's rules for the mode. */
 export function tilePainter(world: World, style: Style, mode: GlobeMode) {
   const config = { ...DEFAULT_STYLE, ...style };
-  const colors = civilizationColors(world, style);
+  const colors = empireColors(world, config);
+  const ice = THEMES[config.theme].globeIce;
   const terrain: Record<string, string> = {
     ...compat.unwrap(TERRAIN_COLORS),
     TERRAIN_OCEAN: config.oceanColor,
@@ -213,18 +163,18 @@ export function tilePainter(world: World, style: Style, mode: GlobeMode) {
   // A hint of shallow water keeps coastlines readable; claims stay brighter.
   const shelf = mixColor(config.oceanColor, config.ownedWaterColor, 0.2);
   return (tile: Tile): string => {
-    if (tile.feature === "FEATURE_ICE") return ICE_COLOR;
+    if (tile.feature === "FEATURE_ICE") return ice;
     if (mode === "physical")
       return terrain[tile.terrain] ?? config.unknownTerrainColor;
     if (tile.landWater === "water") {
       if (tile.owner !== null && config.showOwnedWater)
-        return config.ownedWaterColor;
+        return claimedWater(config, colors, tile.owner);
       return tile.terrain === "TERRAIN_COAST" ? shelf : config.oceanColor;
     }
     if (tile.owner === null) return config.unownedColor;
     if (mode === "religion")
       return religionColor(territoryReligion(world, tile));
-    return colors.get(tile.owner) ?? config.unownedColor;
+    return colors.land.get(tile.owner) ?? config.unownedColor;
   };
 }
 

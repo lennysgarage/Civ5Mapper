@@ -194,7 +194,7 @@ export class Globe {
     const world = this.world!;
     const list = el("globe-roster");
     const focus = this.view.getFocus();
-    const colors = civilizationColors(world, STYLES[this.style]);
+    const colors = civilizationColors(world, STYLES[this.style]).line;
     const scroll = list.scrollTop;
     list.replaceChildren();
     const row = (

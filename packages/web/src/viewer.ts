@@ -742,7 +742,7 @@ export function mountViewer(root: Document = document) {
       view && base
         ? { x: view.x / base.w, y: view.y / base.h, w: view.w / base.w }
         : null;
-    stage.style.backgroundColor = data.oceanColor;
+    stage.style.backgroundColor = data.backdrop;
     stage.replaceChildren(template.content.cloneNode(true));
     svg = stage.querySelector("svg");
     const b = svg.viewBox.baseVal;

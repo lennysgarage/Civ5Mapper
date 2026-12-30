@@ -20,16 +20,23 @@ See [format evidence and limitations](docs/feasibility.md).
 The same real multiplayer save at turn 132, shown in each built-in style.
 Click any screenshot to view it at full size.
 
-[![Atlas political map in the browser, with empire-colored water outlines, city labels, polar ice and hex grid controls](docs/images/browser-atlas.png)](docs/images/browser-atlas.png)
+[![Atlas political map in the browser, with shaded relief, curved rivers and roads, and claimed water outlined in each empire’s color](docs/images/browser-atlas.png)](docs/images/browser-atlas.png)
 
-**Atlas** — vivid empire colors, deep blue oceans and detailed geography.
+**Atlas** — rich empire colors, deep blue seas and shaded relief.
 The sidebar provides empire highlighting, player filters and layer toggles;
 PNG and SVG exports capture the current view.
 
-| Parchment | Minimalist |
+| Wall map | Parchment |
 | --- | --- |
-| [![Parchment map with warm, muted empire colors and serif labels](docs/images/browser-parchment.png)](docs/images/browser-parchment.png) | [![Minimalist map with pale oceans, lighter empire colors and fewer visible details](docs/images/browser-minimalist.png)](docs/images/browser-minimalist.png) |
-| Warm inks, muted water and serif labels. | Lighter colors, with roads and the hex grid off by default. |
+| [![Wall map with pale land and a strong band of color inside every border](docs/images/browser-wall.png)](docs/images/browser-wall.png) | [![Parchment map drawn as an engraved chart, with inked mountains, shore lines and a compass rose](docs/images/browser-parchment.png)](docs/images/browser-parchment.png) |
+| Pale land with strong color along each border. | An engraved chart on aged paper, with a compass in open sea. |
+
+| Minimalist | Midnight |
+| --- | --- |
+| [![Minimalist map with smooth borders and flat, light colors](docs/images/browser-minimalist.png)](docs/images/browser-minimalist.png) | [![Midnight map with dark land, bright borders and lit cities, in a dark page](docs/images/browser-midnight.png)](docs/images/browser-midnight.png) |
+| Smooth borders and flat colors, with roads and the hex grid off by default. | A dark map with bright borders and lit cities. |
+
+The page around the map takes its colors from the style too.
 
 [![The same world wrapped around a globe, with raised mountains and forests, empire names on the ground and a side panel listing players](docs/images/browser-globe.png)](docs/images/browser-globe.png)
 
@@ -138,11 +145,13 @@ selected frame. `--maxturns` counts eventful turns; zero means all. Errors exit
 
 ## Map features and data
 
-- `atlas`, `parchment`, `minimalist` presets, or custom JSON styles.
-- Exact pointy hex geography, merged territories, coasts and ownership borders.
+- `atlas`, `wall`, `parchment`, `minimalist` and `midnight` presets, or custom JSON
+  styles. Look-alike empire colors are nudged apart in every preset.
+- Exact pointy hex geography, merged territories, coasts and ownership borders;
+  Minimalist rounds them.
 - Distinct owned/unclaimed water, patterned unclaimed land, mountains, forests,
   rivers, roads and railroads where verified.
-- Gold empire-capital stars, purple city-state diamonds, and allied city-state
+- Starred empire capitals, city-state diamonds, and allied city-state
   shading with a single city label.
 - Saved multiplayer display names as empire labels. Human grouping includes
   current human slots and retained player names after AI takeover, including
@@ -172,7 +181,7 @@ node scripts/validate_units.mjs artifacts/save-corpus -o artifacts/unit-report.j
 node scripts/validate_html.mjs map.html /path/to/chrome artifacts/browser-report.json
 ```
 
-318 automated tests cover binary fixtures, truncation, mismatches, SVG parity,
+395 automated tests cover binary fixtures, truncation, mismatches, SVG parity,
 SQLite metadata, CLI behavior and PNG/GIF exports. Tests include 312 synthetic
 comparison cases captured from the retired Python implementation. The
 [TypeScript migration report](docs/typescript-migration.md) records real-file

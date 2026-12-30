@@ -126,20 +126,23 @@ optional records leave relationships unknown without fabricating data or
 preventing otherwise valid geography extraction.
 
 Default rendering uses a major's playerName when available, and shades known
-allied city-states by mixing the major's rendered color with 35% white. Thus
+allied city-states by mixing the major's rendered color toward the style's paper
+color by `allyShade`; Atlas and Midnight add faint stripes. Thus
 major color overrides also propagate to allies; explicit city-state overrides
 win. This changes presentation only. Country names, city-state names, owners,
 borders and positions remain separate facts. `empireLabels` (player/civilization),
 `shadeAlliedCityStates` (boolean) and `allyShade` (0.05–0.85) control this behavior.
-SVG territory titles identify relationships; its legend explains shading.
+SVG territory titles identify relationships; the map key shows the shading.
 
 City-states omit territory-name labels and keep one city label at the decoded
-city position. City labels use white lettering with a dark halo; city-state
-halos use `cityStateLabelColor`. Capital markers are larger
-gold circular badges for empires and purple diamond badges for city-states
-(`capitalSize`, default 12); unknown capital status stays an
-ordinary city marker. River strokes use explicit E/SE/SW presence edges along
-the exact hex boundary, with paired seam strokes. `showRivers`, `riverColor`
+city position. City labels are dark or light, whichever reads better on the land
+below, and city-state names are italic. `cityStateLabelColor` fills the center of
+the city-state marker. Empire capitals are starred circles and city-state
+capitals are diamonds (`capitalSize`, default 12); unknown capital status stays
+an ordinary city marker, sized by population. Empire names take the roomiest row
+of their largest landmass and grow with it, from 0.8 to 1.7 times
+`countryFontSize`. River strokes join explicit E/SE/SW presence edges and round
+the corners between them, with paired seam strokes. `showRivers`, `riverColor`
 and `riverWidth` control presentation. Unknown edges are never inferred from
 flow directions. The supported save profiles now decode presence flags at
 record bytes 45–47 (SW, E, SE). Replay and map readers normalize their distinct
@@ -147,18 +150,26 @@ river bit assignments into the same edge names.
 
 Claimed water rendering uses actual `landWater: water` and non-null `owner`:
 `ownedWaterColor` is one shared presentation color, distinct from `oceanColor`
-for unowned water. `showOwnedWater` controls this layer; it does not change
+for unowned water; Parchment, Minimalist and Midnight tint it with the empire's color. `showOwnedWater` controls this layer; it does not change
 ownership or distinguish still-unknown lakes. Owned water polygons are grouped
-by owner, with empire-colored outlines and dark ownership boundaries even when fills match.
-The atlas uses deep blue ocean and lighter blue claimed water. Known `FEATURE_ICE`
+by owner, with an empire-colored band inside the edge (a tint alone in Minimalist).
+Lighter steps of sea around the coast are decoration, not depth data. Known `FEATURE_ICE`
 tiles appear in all modes. `showHexGrid` adds a subtle, non-interactive grid with
 each shared edge drawn once (default on; off for minimalist). The browser’s
 Hex grid layer toggle also applies to the exported view.
-`mountainSize` (6–30, default 16) controls two-tone vector mountain icons placed
+`mountainSize` (6–30, default 16) controls mountain icons, placed
 only where `elevation: mountain` is known. Light icon peaks are decorative
-cartography, not an additional snow/terrain assertion.
+cartography, not an additional snow/terrain assertion. `showMountains` and
+`showForests` control relief and trees; the terrain view always draws both.
+Adjacent road tiles all connect, so road clusters leave out one side of each
+triangle. The remaining links still join every tile.
 
-Unclaimed land (known null owner) defaults to pale cream with a diagonal hatch.
+`smoothBorders` (boolean, on in Minimalist) rounds borders and coasts instead of
+following hex edges. Neighbors share the same curve, and corners where three
+territories meet stay in place. Tile ownership is unchanged.
+
+Unclaimed land (known null owner) defaults to pale cream with a diagonal hatch;
+Wall map and Parchment leave it plain.
 `showUnownedPattern` toggles it; `unownedColor` controls its background. The hatch
 is never applied to owned land or water. Capital badge shapes follow decoded
 owner kind, while capital status still requires explicit true.
@@ -331,10 +342,17 @@ missing population are gray, and holy diamonds retain their own faith colors.
 The dynamic map legend, tooltips and exported SVG/PNG preserve these semantics.
 Clearing selection restores the majority overview.
 
-Presentation presets use a validated `theme` (`atlas`, `parchment`, or
-`minimalist`). Atlas uses original empire colors and white labels with dark
-halos. Parchment mixes empire inks with warm paper tones and uses serif labels;
-minimalist uses lighter colors, pale water and fewer details. These are display
-colors only: source civilization colors and all map data are preserved.
-Changing presets in the browser restores that preset’s layer defaults while
-retaining the view and selection. The canvas background matches the preset.
+Presentation presets use a validated `theme`: `atlas`, `wall`, `parchment`,
+`minimalist` or `midnight`. The theme sets type, relief, ribbons along borders and
+the colors of the page around the map; the other style keys set the rest, so a
+custom JSON style can start from any theme. `assets/styles/*.json` holds a copy of
+each preset.
+
+Save colors are fitted to each theme: very light, dark or vivid colors are eased
+in, and look-alike empires are nudged apart in lightness and hue. This depends on
+the players in the game rather than on who holds land, so a replay keeps the same
+colors throughout. `colorOverrides` are used as given, and other empires make room
+for them. These are display colors only: source civilization colors and all map
+data are preserved. Religion and tourism views use the same data colors in every
+theme. Changing presets in the browser restores that preset’s layer defaults
+while retaining the view and selection.

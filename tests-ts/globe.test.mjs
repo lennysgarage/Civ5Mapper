@@ -128,7 +128,7 @@ test("territory colors match the flat map in every style", () => {
         new RegExp(`<path data-owner="${owner}" data-surface="land"[^>]+>`),
       );
       const fill = path[0].match(/fill="(#[0-9a-fA-F]{6})"/)[1].toLowerCase();
-      assert.equal(colors.get(owner).toLowerCase(), fill);
+      assert.equal(colors.land.get(owner).toLowerCase(), fill);
       const tile = w.tiles.find(
         (t) => t.owner === owner && t.landWater === "land",
       );
