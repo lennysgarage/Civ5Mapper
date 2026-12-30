@@ -8,6 +8,13 @@ import { metadataNeeds } from "../../core/src/browser_metadata.js";
 const el = (id: string) => document.getElementById(id) as any;
 const assets = { css: viewerCss, js: viewerJs };
 let session: any = null;
+type View = "map" | "globe";
+let view: View = location.hash === "#globe" ? "globe" : "map";
+let globe: import("./globe/index.js").Globe | null = null;
+/** What each view last drew, so a hidden one catches up only when opened. */
+const drawn: Record<View, World | null> = { map: null, globe: null };
+const resetPending: Record<View, boolean> = { map: false, globe: false };
+let layersPending = false;
 let exampleFetch: AbortController | null = null;
 let worker: Worker | null = null,
   sequence = 0,
@@ -57,6 +64,8 @@ function setBusy(value: boolean) {
     "ruleset",
     "localization",
     "bundled-metadata",
+    "view-map",
+    "view-globe",
   ])
     el(id).disabled = value;
 }
@@ -98,6 +107,100 @@ function request(action: string, inputs: any) {
   message("Loading…");
   active = ++sequence;
   worker.postMessage({ id: active, action, inputs });
+}
+function chrome() {
+  document.body.classList.toggle("globe-view", view === "globe");
+  for (const name of ["map", "globe"])
+    el(`view-${name}`).setAttribute("aria-pressed", String(name === view));
+}
+/** three.js is only fetched by people who open the globe. */
+async function loadGlobe() {
+  if (globe) return globe;
+  const { Globe } = await import("./globe/index.js");
+  try {
+    globe = new Globe();
+  } catch {
+    throw new Error(
+      "The globe needs WebGL, which this browser has turned off or cannot run.",
+    );
+  }
+  return globe;
+}
+function drawGlobe(world: World, resetView = false) {
+  el("viewer").hidden = true;
+  el("welcome").hidden = true;
+  el("drop-hint").hidden = true;
+  const style = el("style").value;
+  globe!.show(
+    world,
+    style,
+    resetView || resetPending.globe,
+    currentReplay && el("captions").checked
+      ? captionText(notes, world, STYLES[style])
+      : null,
+  );
+  drawn.globe = world;
+  resetPending.globe = false;
+}
+/** Redraw whichever view is open. The other one is brought up to date later. */
+function draw(
+  world: World,
+  resetView = false,
+  selectedMode?: string,
+  ready?: () => void,
+  resetLayers = false,
+) {
+  const other = view === "globe" ? "map" : "globe";
+  drawn[other] = null;
+  resetPending[other] ||= resetView;
+  layersPending ||= resetLayers;
+  if (view === "globe") {
+    drawGlobe(world, resetView);
+    ready?.();
+  } else
+    mount(
+      world,
+      resetView || resetPending.map,
+      selectedMode,
+      ready,
+      layersPending,
+    );
+}
+async function setView(next: View) {
+  if (busy || next === view) return;
+  try {
+    if (next === "globe") await loadGlobe();
+  } catch (error) {
+    message((error as Error).message);
+    return;
+  }
+  if (busy) return;
+  view = next;
+  history.replaceState(null, "", next === "globe" ? "#globe" : "#");
+  chrome();
+  if (!currentWorld) return;
+  if (next === "globe") {
+    drawGlobe(currentWorld);
+    return;
+  }
+  globe?.hide();
+  if (drawn.map === currentWorld) el("viewer").hidden = false;
+  else {
+    message("Drawing map…");
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    mount(
+      currentWorld,
+      resetPending.map,
+      undefined,
+      () => summarize(currentWorld!),
+      layersPending,
+    );
+  }
+}
+function summarize(world: World) {
+  message(
+    `Turn ${world.game.turn} · ${world.tiles.length} tiles · ${world.cities.length} cities`,
+  );
 }
 function mount(
   world: World,
@@ -152,6 +255,9 @@ function mount(
   };
   viewer.srcdoc = documentText;
   viewer.hidden = false;
+  drawn.map = world;
+  resetPending.map = false;
+  layersPending = false;
   el("welcome").hidden = true;
   el("drop-hint").hidden = true;
   el("downloads").hidden = false;
@@ -186,6 +292,15 @@ async function receive(event: MessageEvent) {
   await new Promise<void>((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
   );
+  let fallback = "";
+  if (view === "globe")
+    try {
+      await loadGlobe();
+    } catch (error) {
+      view = "map";
+      chrome();
+      fallback = `${(error as Error).message} Showing the map instead.`;
+    }
   if (data.id !== active) return;
   const previous = { world: currentWorld, replay: currentReplay, turns, notes };
   try {
@@ -200,12 +315,11 @@ async function receive(event: MessageEvent) {
       el("playback").hidden = true;
     }
     notes = data.notes ?? [];
-    mount(data.world, data.resetView, undefined, () => {
+    draw(data.world, data.resetView, undefined, () => {
       if (data.id !== active) return;
       setBusy(false);
-      message(
-        `Turn ${data.world.game.turn} · ${data.world.tiles.length} tiles · ${data.world.cities.length} cities`,
-      );
+      if (fallback) message(fallback);
+      else summarize(data.world);
     });
     currentWorld = data.world;
     if (data.session) session = data.session;
@@ -301,6 +415,12 @@ function go(index: number) {
   request("replay-frame", { index });
 }
 resetWorker();
+chrome();
+el("view-map").onclick = () => setView("map");
+el("view-globe").onclick = () => setView("globe");
+window.addEventListener("hashchange", () =>
+  setView(location.hash === "#globe" ? "globe" : "map"),
+);
 el("save").addEventListener("change", () => loadSave());
 el("load-example").onclick = () => loadSave("example");
 el("cancel").onclick = () => {
@@ -347,18 +467,18 @@ el("load-replay").onclick = async () => {
 };
 el("style").onchange = () => {
   if (currentWorld && !busy)
-    mount(currentWorld, false, undefined, undefined, true);
+    draw(currentWorld, false, undefined, undefined, true);
 };
 el("replay-mode").onchange = () => {
   if (currentReplay && !busy)
     try {
-      mount(currentWorld, false, el("replay-mode").value);
+      draw(currentWorld, false, el("replay-mode").value);
     } catch (e) {
       message((e as Error).message);
     }
 };
 el("captions").onchange = () => {
-  if (currentReplay && !busy) mount(currentWorld);
+  if (currentReplay && !busy) draw(currentWorld);
 };
 el("previous").onclick = () => {
   stop();

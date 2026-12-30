@@ -8,8 +8,12 @@
   </head>
   <body>
     <header>
-      <strong>CivMapper</strong
-      ><label
+      <strong>CivMapper</strong>
+      <div id="view-switch" class="segments" role="group" aria-label="View">
+        <button id="view-map" aria-pressed="true">Map</button
+        ><button id="view-globe" aria-pressed="false">Globe</button>
+      </div>
+      <label
         >Style
         <select id="style">
           <option value="atlas">Atlas</option>
@@ -168,6 +172,55 @@
         <p class="hint">Try a real multiplayer save without choosing a file.</p>
       </div>
       <iframe id="viewer" title="Interactive Civilization map" hidden></iframe>
+      <section id="globe" aria-label="Globe" hidden>
+        <div id="globe-stage"></div>
+        <div id="globe-panel">
+          <div id="globe-title">
+            <h2 id="globe-turn"></h2>
+            <p id="globe-summary"></p>
+          </div>
+          <div id="globe-modes" class="segments" role="group" aria-label="Show">
+            <button data-mode="political">Empires</button
+            ><button data-mode="physical">Terrain</button
+            ><button data-mode="army">Armies</button
+            ><button data-mode="religion">Religion</button>
+          </div>
+          <input
+            id="globe-find"
+            type="search"
+            list="globe-cities"
+            placeholder="Find a city"
+            aria-label="Find a city"
+            autocomplete="off"
+          />
+          <datalist id="globe-cities"></datalist>
+          <div id="globe-roster"></div>
+        </div>
+        <section id="globe-card" aria-live="polite" hidden></section>
+        <div id="globe-caption" role="status" hidden></div>
+        <div id="globe-tools" role="toolbar" aria-label="Globe controls">
+          <button id="globe-out" aria-label="Zoom out">−</button
+          ><button id="globe-in" aria-label="Zoom in">+</button
+          ><button id="globe-home">Whole globe</button
+          ><button id="globe-spin" aria-pressed="false">Spin</button>
+          <details id="globe-layers">
+            <summary>Layers</summary>
+            <div>
+              <label><input type="checkbox" value="names" />Empire names</label>
+              <label><input type="checkbox" value="cities" />Cities</label>
+              <label
+                ><input type="checkbox" value="wonders" />Natural wonders</label
+              >
+              <label><input type="checkbox" value="borders" />Borders</label>
+              <label><input type="checkbox" value="roads" />Roads</label>
+              <label><input type="checkbox" value="rivers" />Rivers</label>
+              <label><input type="checkbox" value="hexGrid" />Sea grid</label>
+            </div>
+          </details>
+          <button id="globe-export">Export PNG</button>
+        </div>
+        <div id="globe-tip" aria-hidden="true" hidden></div>
+      </section>
     </main>
     <script type="module" src="./src/app.ts"></script>
   </body>
