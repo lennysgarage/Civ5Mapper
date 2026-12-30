@@ -41,10 +41,8 @@ export function read_unit(
     type_id: any,
     x: any,
     y: any;
-  r = new Reader(
-    compat.slice(compat.memoryview(state), null, limit, null),
-    offset,
-  );
+  // A view, as in Python. A copy here is up to the whole state, per candidate.
+  r = new Reader(compat.memoryview(state).subarray(0, limit), offset);
   const unitVersion = profile === "observed-eight-yield" ? 10 : 9;
   if (compat.truth(!compat.eq(r.unpack("I"), unitVersion))) {
     throw new compat.ParseError(

@@ -202,10 +202,8 @@ export function read_minor_ai(
     status: any,
     threatened: any,
     version: any;
-  r = new Reader(
-    compat.slice(compat.memoryview(state), null, limit, null),
-    offset,
-  );
+  // A view, as in Python. A copy here is up to the whole state, per candidate.
+  r = new Reader(compat.memoryview(state).subarray(0, limit), offset);
   if (compat.truth(!compat.eq(r.unpack("I"), 1))) {
     throw new compat.ParseError("unsupported MinorCivAI version");
   }
