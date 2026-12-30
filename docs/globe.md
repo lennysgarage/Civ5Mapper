@@ -17,8 +17,8 @@ without WebGL show the map instead and say why.
 | Reset view | **Reset view** | `0` |
 | Clear selection | Close the card | `Escape` |
 
-The globe turns slowly when a world opens, until you first move it. **Spin** keeps
-it turning while you drag, zoom or fly to places; press it again to stop.
+The globe holds still until you move it. **Spin** turns it slowly, also while you
+drag, zoom or fly to places; press it again to stop.
 
 Zooming in leans the camera toward the horizon. The side panel switches between
 Empires, Terrain, Armies and Religion, finds cities, and spotlights an empire
@@ -30,6 +30,19 @@ current view, centered and without the panels, at up to twice the screen size.
 it moves out of the way: switch to the map to use it again. Replays play on
 either view with the same controls. JSON and GIF downloads, SVG export, player
 group filters, tourism and follower-share heatmaps are only on the map.
+
+## Ground
+
+Atlas, Parchment and Minimalist wrap the flat map's own drawing around the globe,
+so borders, coasts, rivers, roads and colors match it. Atlas lays the drawing over
+raised land with 3D mountains, trees and cities. Parchment and Minimalist stay flat,
+like their maps. Wall map and Midnight build their ground from colored tiles. A
+theme chooses with `globeDrawing` in `packages/core/src/presentation.ts`.
+
+![Atlas, Parchment and Minimalist on the flat map and on the globe](images/globe-styles.png)
+
+One 4096-pixel image covers the whole globe. When the camera rests, the part in
+view is drawn again at the screen's resolution, which keeps lines sharp up close.
 
 ## Projection
 
@@ -56,6 +69,11 @@ edges, so those edges never appear adjacent.
 - `packages/core/src/globe.ts`: projection, picking, tile colors and name
   placement. No three.js; covered by `tests-ts/globe.test.mjs`, which also checks
   territory colors against the flat renderer.
+- `drawSurface` in `packages/core/src/cartography.ts`: the map without labels,
+  cropped to one turn of the globe. `tests-ts/globe-drawing.test.mjs` checks that
+  every tile lands in place and that the ends meet.
+- `packages/web/src/globe/drape.ts`: that drawing as a texture, with the sharp
+  patch for the current view.
 - `packages/web/src/globe/mesh.ts`: tiles, relief, cities, borders and routes as
   geometry.
 - `packages/web/src/globe/view.ts`: scene, camera, gestures and PNG export.

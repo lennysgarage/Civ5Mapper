@@ -40,7 +40,8 @@ The page around the map takes its colors from the style too.
 
 [![The same world wrapped around a globe, with raised mountains and forests, empire names on the ground and a side panel listing players](docs/images/browser-globe.png)](docs/images/browser-globe.png)
 
-**Globe** — the same save on a sphere you can spin, tilt and zoom into.
+**Globe** — the same save on a sphere you can spin, tilt and zoom into. Atlas,
+Parchment and Minimalist wrap the map's own drawing around it.
 
 ## Browser application
 
@@ -181,7 +182,7 @@ node scripts/validate_units.mjs artifacts/save-corpus -o artifacts/unit-report.j
 node scripts/validate_html.mjs map.html /path/to/chrome artifacts/browser-report.json
 ```
 
-395 automated tests cover binary fixtures, truncation, mismatches, SVG parity,
+400 automated tests cover binary fixtures, truncation, mismatches, SVG parity,
 SQLite metadata, CLI behavior and PNG/GIF exports. Tests include 312 synthetic
 comparison cases captured from the retired Python implementation. The
 [TypeScript migration report](docs/typescript-migration.md) records real-file

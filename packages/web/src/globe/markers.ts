@@ -9,7 +9,7 @@ import {
   military_role,
 } from "../../../core/src/military.js";
 import { naturalWonderLabelTiles } from "../../../core/src/natural_wonders.js";
-import type { Theme } from "../../../core/src/presentation.js";
+import type { Ink, Theme } from "../../../core/src/presentation.js";
 
 export interface Marker {
   id: string;
@@ -26,7 +26,13 @@ export interface Marker {
   count?: number;
   icon?: Path2D;
   faded?: boolean;
+  tile: [number, number];
+  /** Text and land color, where the ground carries the map's drawing. */
+  ink?: Ink;
+  land?: string;
 }
+/** Height of a city marker above the ground, in hex radii. */
+export const LIFT = 0.13;
 type Place = (x: number, y: number, height: number) => Vector3;
 
 export function cityMarkers(
@@ -42,7 +48,8 @@ export function cityMarkers(
     return {
       id: `city:${city.id}`,
       kind: "city",
-      position: at(city.x, city.y, 0.3),
+      position: at(city.x, city.y, LIFT),
+      tile: [city.x, city.y],
       owner: city.owner,
       text: city.name,
       priority: (capital ? (cityState ? 200 : 400) : 100) + size,
@@ -53,7 +60,11 @@ export function cityMarkers(
     };
   });
 }
-export function wonderMarkers(world: World, at: Place): Marker[] {
+export function wonderMarkers(
+  world: World,
+  at: Place,
+  relief: boolean,
+): Marker[] {
   const { width, wrapX } = world.game;
   const labeled = naturalWonderLabelTiles(world.tiles, width, wrapX);
   return world.tiles
@@ -61,7 +72,12 @@ export function wonderMarkers(world: World, at: Place): Marker[] {
     .map((t) => ({
       id: `wonder:${t.x},${t.y}`,
       kind: "wonder",
-      position: at(t.x, t.y, t.elevation === "mountain" ? 1.3 : 0.3),
+      position: at(
+        t.x,
+        t.y,
+        relief && t.elevation === "mountain" ? 1.13 : LIFT,
+      ),
+      tile: [t.x, t.y],
       owner: null,
       text: labeled.has(`${t.x},${t.y}`) ? t.naturalWonder!.name : "",
       priority: 60,
@@ -95,7 +111,8 @@ export function armyMarkers(
     return {
       id: `army:${group.owner}:${tile}`,
       kind: "army",
-      position: at(group.x, group.y, 0.35 + level * 0.9),
+      position: at(group.x, group.y, LIFT + 0.05 + level * 0.9),
+      tile: [group.x, group.y],
       owner: group.owner,
       text: "",
       priority: 300,
@@ -114,11 +131,18 @@ const smoothstep = (a: number, b: number, x: number) => {
 const clamp = (n: number, low: number, high: number) =>
   Math.max(low, Math.min(high, n));
 
-function star(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
+function star(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  tips = 5,
+  waist = 0.45,
+) {
   c.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const angle = (i * Math.PI) / 5 - Math.PI / 2,
-      reach = i % 2 ? r * 0.45 : r;
+  for (let i = 0; i < tips * 2; i++) {
+    const angle = (i * Math.PI) / tips - Math.PI / 2,
+      reach = i % 2 ? r * waist : r;
     c.lineTo(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach);
   }
   c.closePath();
@@ -132,6 +156,48 @@ function diamond(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
   c.closePath();
 }
 
+/** City marks as the flat map draws them. */
+function cityMark(
+  c: CanvasRenderingContext2D,
+  { capital, ink, land }: Marker,
+  x: number,
+  y: number,
+  hex: number,
+  theme: Theme,
+  stateColor: string,
+) {
+  // Styles without their own marker color use the label's ink on bare land.
+  const plain = theme.city === "ink",
+    line = plain ? ink!.color : theme.dark,
+    face = plain ? land! : theme.city;
+  const fill = (color: string) => {
+    c.fillStyle = color;
+    c.fill();
+  };
+  c.strokeStyle = line;
+  if (capital === "city-state") {
+    const r = clamp(hex * 0.44, 3.4, 8);
+    c.lineWidth = Math.max(1, r * 0.22);
+    diamond(c, x, y, r);
+    fill(face);
+    c.stroke();
+    diamond(c, x, y, r * 0.46);
+    fill(stateColor);
+    return;
+  }
+  const r = capital
+    ? clamp(hex * 0.58, 5.5, 10.5)
+    : clamp(hex * 0.22, 1.7, 4.2);
+  c.lineWidth = Math.max(1, r * (capital ? 0.17 : 0.4));
+  c.beginPath();
+  c.arc(x, y, r, 0, Math.PI * 2);
+  fill(capital && plain ? line : plain ? line : face);
+  if (!plain) c.stroke();
+  if (!capital) return;
+  star(c, x, y, r * 0.73);
+  fill(plain ? land! : theme.star);
+}
+
 export function drawMarkers(
   c: CanvasRenderingContext2D,
   markers: Marker[],
@@ -143,6 +209,8 @@ export function drawMarkers(
     grid: GlobeGrid;
     theme: Theme;
     stateColor: string;
+    /** No buildings to mark cities close up. */
+    flat: boolean;
     layers: Record<string, boolean>;
     mode: string;
     alphas: Map<string, number>;
@@ -241,6 +309,15 @@ export function drawMarkers(
       }
       taken.push([x - r, y - r, x + r, y + r]);
     } else if (marker.kind === "wonder") {
+      if (marker.ink) {
+        star(c, x, y, clamp(hex * 0.45, 3.5, 9), 4, 0.37);
+        c.strokeStyle = marker.ink.halo;
+        c.lineWidth = 2;
+        if (marker.ink.halo !== "none") c.stroke();
+        c.fillStyle = marker.ink.color;
+        c.fill();
+        continue;
+      }
       const r = clamp(hex * 0.34, 2.5, 7);
       diamond(c, x, y, r);
       c.fillStyle = marker.color;
@@ -250,10 +327,11 @@ export function drawMarkers(
       c.stroke();
     } else {
       // Close up, the buildings themselves mark the city.
-      c.globalAlpha = alpha * (1 - smoothstep(24, 34, hex));
+      if (!view.flat) c.globalAlpha = alpha * (1 - smoothstep(24, 34, hex));
       if (view.mode === "army") c.globalAlpha *= 0.55;
       if (c.globalAlpha < 0.01) continue;
-      if (marker.capital === "empire") {
+      if (marker.ink) cityMark(c, marker, x, y, hex, theme, view.stateColor);
+      else if (marker.capital === "empire") {
         const r = clamp(hex * 0.62, 5.5, 10);
         c.beginPath();
         c.arc(x, y, r, 0, Math.PI * 2);
@@ -303,7 +381,7 @@ export function drawMarkers(
     // Clear the rooftops around a city; a wonder's name hugs its marker.
     const lift = Math.max(
       badge + size * 0.75,
-      marker.kind === "city" ? hex * 0.62 : 0,
+      marker.kind === "city" && !view.flat ? hex * 0.62 : 0,
     );
     const ly = y - lift;
     const box: [number, number, number, number] = [
@@ -328,9 +406,13 @@ export function drawMarkers(
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.lineWidth = 3.2;
-    c.strokeStyle = theme.globe.cityHalo;
-    c.fillStyle = theme.globe.city;
-    c.strokeText(marker.text, x, ly);
+    const ink = marker.ink ?? {
+      color: theme.globe.city,
+      halo: theme.globe.cityHalo,
+    };
+    c.strokeStyle = ink.halo;
+    c.fillStyle = ink.color;
+    if (ink.halo !== "none") c.strokeText(marker.text, x, ly);
     c.fillText(marker.text, x, ly);
   }
   for (const id of view.alphas.keys())
