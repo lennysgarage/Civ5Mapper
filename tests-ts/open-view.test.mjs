@@ -2,8 +2,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { renderHtml, renderView, viewerStyle } from "../dist/core/src/html.js";
+import { globeDrawing, globeGrid } from "../dist/core/src/globe.js";
+import { surfaceDrawing } from "../dist/core/src/cartography.js";
+import {
+  pageWorld,
+  renderHtml,
+  renderView,
+  viewerStyle,
+} from "../dist/core/src/html.js";
 import { modeProblem } from "../dist/core/src/index.js";
+import { STYLES } from "../dist/core/src/styles.js";
 
 const VIEWS = ["political", "physical", "army", "culture", "religion"];
 const read = (name) => JSON.parse(fs.readFileSync(`examples/${name}.json`));
@@ -81,5 +89,38 @@ test("a page can open on any view, and reports one it cannot draw", () => {
   assert.throws(
     () => onDemand(noTerrain, viewerStyle("wall"), "physical"),
     /requires resolved terrain/,
+  );
+});
+
+test("the world in a page draws the same maps as the original", () => {
+  const world = read("synthetic-religion");
+  world.tiles[0].visibility = { 0: true };
+  world.civilizations[0].playerName = "</script><b>&";
+  const kept = pageWorld(onDemand(world, viewerStyle("atlas"), "political"));
+  assert.equal(
+    kept.tiles.some((t) => "visibility" in t),
+    false,
+  );
+  assert.equal(kept.civilizations[0].playerName, "</script><b>&");
+  for (const name of Object.keys(STYLES))
+    for (const view of VIEWS.filter((v) => !modeProblem(world, v)))
+      assert.equal(
+        renderView(kept, viewerStyle(name), view),
+        renderView(world, viewerStyle(name), view),
+      );
+});
+
+test("a globe surface survives being stored as JSON", () => {
+  const world = read("synthetic-world");
+  const grid = globeGrid(world.game);
+  const drawing = globeDrawing(world, grid, STYLES.atlas, "political");
+  const stored = surfaceDrawing(JSON.parse(JSON.stringify(drawing)));
+  assert.equal(
+    stored.svg(".river{display:none}"),
+    drawing.svg(".river{display:none}"),
+  );
+  assert.deepEqual(
+    [stored.width, stored.height],
+    [drawing.width, drawing.height],
   );
 });

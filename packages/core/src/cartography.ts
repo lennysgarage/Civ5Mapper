@@ -1281,12 +1281,21 @@ export function drawMap(
 /** Hexes drawn past every edge, so that lines and washes cross the seam. */
 const PAD = 4;
 export interface SurfaceDrawing {
+  /** The SVG up to its closing tag. All that a stored drawing needs to keep. */
+  art: string;
   /** The drawing with extra CSS, to hide layers or fade land. */
   svg(css: string): string;
   /** Size in SVG units; the aspect ratio is what matters. */
   width: number;
   height: number;
 }
+/** Completes a drawing, new or stored as JSON. */
+export const surfaceDrawing = (
+  stored: Pick<SurfaceDrawing, "art" | "width" | "height">,
+): SurfaceDrawing => ({
+  ...stored,
+  svg: (css) => `${stored.art}<style>${css}</style></svg>`,
+});
 /**
  * The map without its labels, markers and margins, cropped to exactly one turn
  * of the globe. `columns` counts the hexes around the equator, which includes
@@ -1370,10 +1379,9 @@ export function drawSurface(
       ? layoutReligionLegend(world, map.width - 2 * MARGIN).height + 20
       : 0;
   const box = [crop.x, crop.y + legend, crop.width, crop.height].map(f);
-  return {
+  return surfaceDrawing({
     width: crop.width,
     height: crop.height,
-    svg: (css) =>
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${box[2]}" height="${box[3]}" viewBox="${box.join(" ")}">${map.parts.join("")}<style>${css}</style></svg>`,
-  };
+    art: `<svg xmlns="http://www.w3.org/2000/svg" width="${box[2]}" height="${box[3]}" viewBox="${box.join(" ")}">${map.parts.join("")}`,
+  });
 }

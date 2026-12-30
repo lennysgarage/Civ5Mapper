@@ -15,6 +15,7 @@ import {
   cityReligionName,
   religionSummary,
 } from "../../../core/src/religion.js";
+import type { SurfaceDrawing } from "../../../core/src/cartography.js";
 import { STYLES } from "../../../core/src/styles.js";
 import { GlobeView, type Focus, type Layer, type StyleName } from "./view.js";
 
@@ -100,6 +101,7 @@ export class Globe {
     style: StyleName,
     reset: boolean,
     captions: string[] | null,
+    surface?: SurfaceDrawing | null,
   ) {
     this.style = style;
     this.world = world;
@@ -122,7 +124,7 @@ export class Globe {
     if (faith) this.unavailable.religion = faith;
     if (this.unavailable[this.mode]) this.mode = "political";
     this.view.start();
-    this.view.show(world, style, this.mode, reset);
+    this.view.show(world, style, this.mode, reset, surface);
     if (this.selected)
       this.card(
         world.tiles.find(

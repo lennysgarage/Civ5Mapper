@@ -74,6 +74,11 @@ export function renderView(
   });
 }
 const DATA_TAG = '<script id="world-data" type="application/json">';
+/** The world inside a page from renderHtml. */
+export function pageWorld(html: string): World {
+  const start = html.indexOf(DATA_TAG) + DATA_TAG.length;
+  return JSON.parse(html.slice(start, html.indexOf("</script>", start))).world;
+}
 /**
  * The interactive map as one page. It stands alone, with every view in it,
  * unless `draw` is given. Then it holds only the opening view, drawn that way,

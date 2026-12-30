@@ -1212,6 +1212,7 @@ try {
     const expectedExample = JSON.parse(
       await readFile("assets/examples/turn-132.json", "utf8"),
     );
+    const wholeExample = JSON.stringify(expectedExample.world, null, 2);
     for (const expected of Object.values(expectedExample)) {
       delete expected.inspection;
       // The site's own page leaves this out; World JSON keeps it.
@@ -1239,15 +1240,40 @@ try {
       expectedExample.world.tiles.filter((t) => t.naturalWonder).length,
     );
     const fetched = requests.slice(exampleRequests);
-    assert.ok(fetched.some((url) => url.endsWith("/examples/turn-132.json")));
+    // The dev server draws the example live, so either file will do.
+    const drawnExample = fetched.some((url) =>
+      url.endsWith("/examples/turn-132/map-atlas.txt"),
+    );
+    assert.notEqual(
+      drawnExample,
+      fetched.some((url) => url.endsWith("/examples/turn-132.json")),
+    );
     assert.equal(
       fetched.some((url) => /\.Civ5Save|\/databases\/|sql-wasm/.test(url)),
       false,
       "prepared example needs no source save or metadata databases",
     );
     passed(
-      "example JSON matches the prepared world without save or database downloads",
+      "example matches the prepared world without save or database downloads",
     );
+    const templates =
+      '[...document.querySelector("#viewer").contentDocument.querySelectorAll("template")].map(t=>t.id).join()';
+    assert.equal(await evaluate(templates), "map-political");
+    await evaluate(
+      '(()=>{const m=document.querySelector("#viewer").contentDocument.querySelector("#mode");m.value="army";m.dispatchEvent(new Event("change"))})()',
+    );
+    assert.equal(await evaluate(templates), "map-political,map-army");
+    assert.ok(
+      await evaluate(
+        'document.querySelector("#viewer").contentDocument.querySelectorAll("#stage .army-marker").length',
+      ),
+    );
+    passed("only the open view is drawn, and others when first opened");
+    const saved = await evaluate(
+      `new Promise((resolve)=>{const make=URL.createObjectURL;URL.createObjectURL=(blob)=>{URL.createObjectURL=make;resolve(blob.text());return make.call(URL,blob)};document.querySelector("#download-json").click()})`,
+    );
+    assert.equal(saved, wholeExample);
+    passed("World JSON holds the whole example");
 
     await evaluate('document.querySelector("#bundled-metadata").click()');
     await until(

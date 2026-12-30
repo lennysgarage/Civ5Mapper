@@ -410,7 +410,14 @@ export class GlobeView {
 
   // --- Content -------------------------------------------------------------
 
-  show(world: World, style: StyleName, mode: GlobeMode, reset: boolean) {
+  /** `surface` is the political drawing, if the caller already has it. */
+  show(
+    world: World,
+    style: StyleName,
+    mode: GlobeMode,
+    reset: boolean,
+    surface?: SurfaceDrawing | null,
+  ) {
     const old = this.grid;
     const grid = globeGrid(world.game, EVENNESS);
     if (style !== this.style || !old) {
@@ -434,6 +441,11 @@ export class GlobeView {
       this.select(null);
       this.home(true);
     }
+    if (surface && mode === "political")
+      this.drawing = {
+        of: { world, grid, style, mode, focus: this.focus },
+        surface,
+      };
     this.rebuild();
   }
   setMode(mode: GlobeMode) {
