@@ -229,10 +229,24 @@ const escape = (s: any) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+/** Land the religion view draws as one piece: one owner, faith and city. */
+export function territoryRegion(world: World, tile: any) {
+  const religion = territoryReligion(world, tile);
+  const ref =
+    tile.territoryCityKnown === true ? tile.territoryCityReference : null;
+  const cityKey =
+    ref && ref.owner === tile.owner ? `${ref.owner}:${ref.localId}` : "unknown";
+  return {
+    key: `${tile.owner}:${religion}:${cityKey}`,
+    owner: tile.owner,
+    religion,
+    cityKey,
+  };
+}
 export function religionTerritories(
   world: World,
-  polygon: (tiles: any[]) => number[][][],
-  coords: (p: number[]) => string,
+  /** Path data for a set of tiles. */
+  area: (tiles: any[]) => string,
 ) {
   const groups = new Map<
     string,
@@ -240,24 +254,14 @@ export function religionTerritories(
   >();
   for (const tile of world.tiles) {
     if (tile.landWater !== "land") continue;
-    const religion = territoryReligion(world, tile);
-    const ref =
-      tile.territoryCityKnown === true ? tile.territoryCityReference : null;
-    const cityKey =
-      ref && ref.owner === tile.owner
-        ? `${ref.owner}:${ref.localId}`
-        : "unknown";
-    const key = `${tile.owner}:${religion}:${cityKey}`;
-    if (!groups.has(key))
-      groups.set(key, { owner: tile.owner, religion, cityKey, tiles: [] });
+    const { key, ...region } = territoryRegion(world, tile);
+    if (!groups.has(key)) groups.set(key, { ...region, tiles: [] });
     groups.get(key)!.tiles.push(tile);
   }
   return [...groups.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([, g]) => {
-      const path = polygon(g.tiles)
-        .map((ring) => `M ${ring.map(coords).join(" L ")} Z`)
-        .join(" ");
+      const path = area(g.tiles);
       const empire = world.civilizations.find((c) => c.id === g.owner);
       const ownerName =
         empire?.playerName ||

@@ -114,7 +114,7 @@ function extractionOptions(c: Command) {
 }
 function renderOptions(c: Command) {
   return c
-    .option("--style <name>", "atlas, parchment, minimalist or custom JSON")
+    .option("--style <name>", "built-in style name or custom JSON (see civmapper styles)")
     .option(
       "--mode <mode>",
       "political, physical, army, culture or religion",

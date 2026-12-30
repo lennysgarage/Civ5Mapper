@@ -1,9 +1,24 @@
 {
-  "oceanColor": "#9caba4",
-  "unownedColor": "#e5d4ac",
-  "borderColor": "#4b3c2e",
-  "borderWidth": 1.2,
-  "countryFontSize": 18,
-  "cityFontSize": 11,
-  "showForests": false
+  "theme": "parchment",
+  "oceanColor": "#dfd0a8",
+  "ownedWaterColor": "#d9c79a",
+  "unownedColor": "#efe3c2",
+  "showUnownedPattern": false,
+  "borderColor": "#3d2c1c",
+  "borderWidth": 1.1,
+  "riverColor": "#4f6f77",
+  "riverWidth": 1.4,
+  "roadColor": "#7a5433",
+  "roadWidth": 1.15,
+  "railroadColor": "#3d2c1c",
+  "cityStateLabelColor": "#2f2115",
+  "cityFontSize": 10.5,
+  "allyShade": 0.38,
+  "terrainColors": {
+    "TERRAIN_GRASS": "#b9bf86",
+    "TERRAIN_PLAINS": "#d9ca8f",
+    "TERRAIN_DESERT": "#eddcae",
+    "TERRAIN_TUNDRA": "#c0b99e",
+    "TERRAIN_SNOW": "#f5eed9"
+  }
 }

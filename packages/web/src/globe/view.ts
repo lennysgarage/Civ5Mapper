@@ -28,7 +28,6 @@ import {
   civilizationColors,
   empireLabelPlaces,
   globeGrid,
-  mixColor,
   tilePainter,
   type GlobeGrid,
   type GlobeMode,
@@ -41,6 +40,7 @@ import {
   type Tile,
   type World,
 } from "../../../core/src/index.js";
+import { isDark, mixColor } from "../../../core/src/color.js";
 import { THEMES } from "../../../core/src/presentation.js";
 import { STYLES } from "../../../core/src/styles.js";
 import { buildGlobe, nameplate, ringGeometry, surface } from "./mesh.js";
@@ -72,17 +72,31 @@ export const STAGES: Record<
   },
   parchment: {
     inner: "#f4e9ce",
-    outer: "#c9b184",
+    outer: "#b99c69",
     glow: "#fff4d2",
     haze: 0.7,
     stars: 0,
   },
   minimalist: {
-    inner: "#fbfcfc",
-    outer: "#cdd9de",
+    inner: "#ffffff",
+    outer: "#d5dee2",
     glow: "#ffffff",
-    haze: 0.85,
+    haze: 0.6,
     stars: 0,
+  },
+  wall: {
+    inner: "#fdfcf8",
+    outer: "#c5d3da",
+    glow: "#ffffff",
+    haze: 0.8,
+    stars: 0,
+  },
+  midnight: {
+    inner: "#13222f",
+    outer: "#04080c",
+    glow: "#4f9ec4",
+    haze: 0.55,
+    stars: 0.9,
   },
 };
 
@@ -409,16 +423,20 @@ export class GlobeView {
               : mute(color);
           return tile.owner === null ? mute(color) : color;
         },
-        owner: (id) => civs.get(id) ?? config.unownedColor,
+        owner: (id) => civs.line.get(id) ?? config.unownedColor,
         mute: (color, owner) =>
           owner !== null && !inFocus(owner) ? mute(color) : color,
         water: config.oceanColor,
         border: config.borderColor,
         road: config.roadColor,
         railroad: config.railroadColor,
-        river: config.riverColor,
-        grid: theme.grid,
-        theme: this.style,
+        river: theme.globeRiver ?? config.riverColor,
+        grid: theme.grid.color,
+        ice: theme.globeIce,
+        rock: theme.rock,
+        leaf: theme.leaf,
+        plain: theme.globePlain && this.mode !== "physical",
+        bright: theme.globeBright,
       },
       // Terrain view leaves out territory, as the flat map does.
       { borders: this.mode !== "physical" },
@@ -434,7 +452,7 @@ export class GlobeView {
       this[name].geometry.dispose();
       this[name].geometry = geometry[name];
     }
-    this.hexGrid.material.color.set(theme.grid);
+    this.hexGrid.material.color.set(theme.grid.color);
 
     for (const { mesh } of this.plates) {
       this.scene.remove(mesh);
@@ -452,9 +470,9 @@ export class GlobeView {
         empireLabel(civ, config.empireLabels),
         place,
         {
-          font: "Georgia, 'DejaVu Serif', serif",
-          fill: theme.text,
-          halo: theme.halo,
+          font: theme.title,
+          fill: theme.globe.name,
+          halo: theme.globe.nameHalo,
         },
       );
       const mesh = new Mesh(
@@ -479,8 +497,10 @@ export class GlobeView {
     const at = (x: number, y: number, h: number) =>
       new Vector3(...surface(grid, ...grid.center(x, y), h));
     this.markers = [
-      ...(this.mode === "army" ? armyMarkers(armyGroups(world), civs, at) : []),
-      ...cityMarkers(world, civs, at),
+      ...(this.mode === "army"
+        ? armyMarkers(armyGroups(world), civs.line, at)
+        : []),
+      ...cityMarkers(world, civs.line, at),
       ...wonderMarkers(world, at),
     ];
     for (const marker of this.markers)
@@ -493,7 +513,7 @@ export class GlobeView {
     this.glow.material.uniforms.strength.value = stage.haze;
     this.stars.visible = stage.stars > 0;
     this.stars.material.opacity = stage.stars;
-    const ring = this.style === "atlas" ? "#fff7dc" : "#2b2a27";
+    const ring = isDark(config.oceanColor) ? "#fff7dc" : "#2b2a27";
     this.hoverRing.material.color.set(ring);
     this.selectRing.material.color.set(ring);
     this.stage.style.background = `radial-gradient(circle at 55% 45%, ${stage.inner}, ${stage.outer})`;
@@ -747,10 +767,7 @@ export class GlobeView {
       pixels,
       grid,
       theme: THEMES[this.style],
-      stateHalo:
-        this.style === "atlas"
-          ? DEFAULT_STYLE.cityStateLabelColor
-          : THEMES[this.style].cityHalo,
+      stateColor: STYLES[this.style].cityStateLabelColor,
       layers: this.layers,
       mode: this.mode,
       alphas: this.alphas,

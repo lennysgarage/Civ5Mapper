@@ -225,3 +225,28 @@ export function detailed_symbol(role: any): any {
     ? '<path d="' + compat.format(compat.get(paths, role), "") + '"/>'
     : null;
 }
+export function army_symbol(domain: any): any {
+  /** Domain symbols; unfamiliar/modded domains retain a generic shield. */
+  if (compat.truth(compat.eq(domain, "DOMAIN_LAND"))) {
+    return [
+      "land",
+      '<path d="M-5,5 L4,-4 L5,-7 L2,-6 L-7,3 M-5,1 L-1,5 M5,5 L-4,-4 L-5,-7 L-2,-6 L7,3 M1,5 L5,1"/>',
+    ];
+  }
+  if (compat.truth(compat.eq(domain, "DOMAIN_SEA"))) {
+    return [
+      "naval",
+      '<path d="M-7,2 H7 L4,6 H-4 Z M0,2 V-7 M1,-6 L6,0 H1 Z M-1,-5 L-5,0 H-1 Z M-7,8 Q-4,6 -1,8 Q2,10 5,8"/>',
+    ];
+  }
+  if (compat.truth(compat.eq(domain, "DOMAIN_AIR"))) {
+    return [
+      "air",
+      '<path d="M0,-8 L2,-2 L7,2 V4 L2,2 L1,6 L3,8 H-3 L-1,6 L-2,2 L-7,4 V2 L-2,-2 Z"/>',
+    ];
+  }
+  return [
+    "generic",
+    '<path d="M-6,-6 H6 V1 Q5,5 0,8 Q-5,5 -6,1 Z M0,-3 V3 M-3,0 H3"/>',
+  ];
+}

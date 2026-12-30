@@ -1,7 +1,21 @@
+/* app.ts swaps these for the selected style; the first paint is Atlas. */
 :root {
-  font-family: system-ui, sans-serif;
-  color: #263b43;
-  background: #e9e4d8;
+  color-scheme: light;
+  --page: #e7e1d2;
+  --panel: #f8f4e9;
+  --control: #fffdf7;
+  --line: #c6bca4;
+  --ink: #1f333d;
+  --soft: #56676f;
+  --hover: #ece5d3;
+  --accent: #1f4a63;
+  --accent-ink: #fffaf0;
+  --notice: #fff3d2;
+  --title-font: Georgia, "DejaVu Serif", serif;
+  --body-font: system-ui, sans-serif;
+  font-family: var(--body-font);
+  color: var(--ink);
+  background: var(--page);
 }
 * {
   box-sizing: border-box;
@@ -14,14 +28,12 @@ header {
   align-items: center;
   gap: 16px;
   padding: 14px 20px;
-  background: #f9f5ea;
-  border-bottom: 1px solid #c9c1ac;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
 }
 header strong {
-  font:
-    700 24px Georgia,
-    serif;
+  font: 700 24px var(--title-font);
 }
 label {
   display: flex;
@@ -32,8 +44,8 @@ select,
 .choose {
   font: inherit;
   padding: 8px 12px;
-  background: #fffdf7;
-  border: 1px solid #b6b6a5;
+  background: var(--control);
+  border: 1px solid var(--line);
   border-radius: 5px;
 }
 .choose {
@@ -52,9 +64,9 @@ select,
   width: 24px;
   height: 24px;
   flex: 0 0 24px;
-  border: 3px solid #d9d3c3;
-  border-top-color: #315465;
-  border-right-color: #315465;
+  border: 3px solid var(--line);
+  border-top-color: var(--accent);
+  border-right-color: var(--accent);
   border-radius: 50%;
   animation: loading-spin 0.8s linear infinite;
 }
@@ -88,14 +100,14 @@ main {
   margin: 24px auto;
   overflow: hidden;
   border-radius: 5px;
-  background: #d9d3c3;
+  background: var(--line);
 }
 #upload-progress span {
   display: block;
   height: 100%;
   width: 40%;
   border-radius: inherit;
-  background: #315465;
+  background: var(--accent);
   animation: upload-progress 1.4s ease-in-out infinite alternate;
 }
 @keyframes upload-progress {
@@ -124,16 +136,14 @@ main {
   }
 }
 h1 {
-  font:
-    700 36px Georgia,
-    serif;
+  font: 700 36px var(--title-font);
 }
 p {
   line-height: 1.6;
 }
 .hint {
   font-size: 13px;
-  color: #617079;
+  color: var(--soft);
 }
 iframe {
   width: 100%;
@@ -147,14 +157,12 @@ iframe {
   content: "Drop your save here";
   position: absolute;
   inset: 0;
-  background: #315465ee;
-  color: #fff;
+  background: var(--accent);
+  color: var(--accent-ink);
   display: grid;
   place-items: center;
-  font:
-    700 30px Georgia,
-    serif;
-  border: 5px dashed #d7c488;
+  font: 700 30px var(--title-font);
+  border: 5px dashed currentColor;
   pointer-events: none;
 }
 @media (max-width: 760px) {
@@ -171,10 +179,10 @@ iframe {
 }
 button {
   font: inherit;
-  border: 1px solid #b6b6a5;
+  border: 1px solid var(--line);
   border-radius: 5px;
-  background: #fffdf7;
-  color: #263b43;
+  background: var(--control);
+  color: var(--ink);
   padding: 8px 10px;
   cursor: pointer;
 }
@@ -184,8 +192,8 @@ button:disabled {
 }
 #inputs {
   padding: 10px 20px;
-  background: #f9f5ea;
-  border-bottom: 1px solid #c9c1ac;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
   font-size: 13px;
 }
 #inputs summary {
@@ -214,7 +222,7 @@ button:disabled {
   flex-wrap: wrap;
 }
 #metadata-notice {
-  background: #fff3d2;
+  background: var(--notice);
   font-size: 13px;
 }
 #turn {
@@ -261,9 +269,9 @@ button:disabled {
   border-radius: 0 5px 5px 0;
 }
 .segments button[aria-pressed="true"] {
-  background: #315465;
-  border-color: #315465;
-  color: #fffdf7;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 button:focus-visible,
 select:focus-visible,
@@ -294,8 +302,8 @@ summary:focus-visible {
   width: min(420px, calc(100% - 32px));
   margin: 0 auto;
   z-index: 5;
-  background: #f9f5ea;
-  border: 1px solid #c9c1ac;
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: 8px;
 }
 #globe {
@@ -329,8 +337,8 @@ summary:focus-visible {
 #globe-card,
 #globe-caption,
 #globe-layers > div {
-  background: #f9f5ea;
-  border: 1px solid #c9c1ac;
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: 8px;
 }
 #globe-panel {
@@ -345,9 +353,7 @@ summary:focus-visible {
   padding: 16px;
 }
 #globe h2 {
-  font:
-    700 22px Georgia,
-    serif;
+  font: 700 22px var(--title-font);
   margin: 0;
 }
 #globe h3 {
@@ -360,7 +366,7 @@ summary:focus-visible {
 }
 #globe-title p {
   margin: 2px 0 0;
-  color: #56666e;
+  color: var(--soft);
   line-height: 1.4;
 }
 #globe-modes button {
@@ -375,9 +381,9 @@ summary:focus-visible {
   font: inherit;
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid #b6b6a5;
+  border: 1px solid var(--line);
   border-radius: 5px;
-  background: #fffdf7;
+  background: var(--control);
   color: inherit;
 }
 #globe-roster {
@@ -397,11 +403,11 @@ summary:focus-visible {
   text-align: left;
 }
 .roster-row:hover {
-  background: #efe8d6;
+  background: var(--hover);
 }
 .roster-row[aria-pressed="true"] {
-  background: #e4dcc6;
-  border-color: #b6a981;
+  background: var(--hover);
+  border-color: var(--accent);
 }
 .swatch {
   flex: none;
@@ -416,7 +422,7 @@ summary:focus-visible {
   white-space: nowrap;
 }
 .roster-detail {
-  color: #56666e;
+  color: var(--soft);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -441,7 +447,7 @@ summary:focus-visible {
   margin: 10px 0 0;
 }
 #globe-card dt {
-  color: #56666e;
+  color: var(--soft);
 }
 #globe-card dd {
   margin: 0;
@@ -471,9 +477,9 @@ summary:focus-visible {
   gap: 6px;
 }
 #globe-tools > button[aria-pressed="true"] {
-  background: #315465;
-  border-color: #315465;
-  color: #fffdf7;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 #globe-in,
 #globe-out {
@@ -484,9 +490,9 @@ summary:focus-visible {
 }
 #globe-layers summary {
   list-style: none;
-  border: 1px solid #b6b6a5;
+  border: 1px solid var(--line);
   border-radius: 5px;
-  background: #fffdf7;
+  background: var(--control);
   padding: 8px 10px;
   font-size: 16px;
   cursor: pointer;
@@ -520,7 +526,7 @@ summary:focus-visible {
   padding: 6px 10px;
   border-radius: 5px;
   background: #1d2f38;
-  color: #fffdf7;
+  color: var(--accent-ink);
   font-size: 13px;
   pointer-events: none;
 }

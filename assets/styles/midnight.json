@@ -1,0 +1,24 @@
+{
+  "theme": "midnight",
+  "oceanColor": "#0c1722",
+  "ownedWaterColor": "#1a3243",
+  "unownedColor": "#27323b",
+  "showUnownedPattern": true,
+  "borderColor": "#0a121a",
+  "borderWidth": 1.6,
+  "riverColor": "#4c9cc4",
+  "riverWidth": 1.3,
+  "roadColor": "#cdb78e",
+  "roadWidth": 1,
+  "railroadColor": "#f0f4f6",
+  "cityStateLabelColor": "#0a121a",
+  "unknownTerrainColor": "#4b535a",
+  "allyShade": 0.3,
+  "terrainColors": {
+    "TERRAIN_GRASS": "#3a5a40",
+    "TERRAIN_PLAINS": "#5e5b38",
+    "TERRAIN_DESERT": "#7a6541",
+    "TERRAIN_TUNDRA": "#4b534f",
+    "TERRAIN_SNOW": "#8f9ba0"
+  }
+}

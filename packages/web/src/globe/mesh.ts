@@ -9,12 +9,12 @@ import {
 import {
   HEX_CORNERS,
   HEX_EDGES,
-  ICE_COLOR,
-  mixColor,
   type GlobeGrid,
   type Point,
 } from "../../../core/src/globe.js";
+import { mixColor } from "../../../core/src/color.js";
 import type { Tile, World } from "../../../core/src/index.js";
+import { drawnRoutes, routeLinkKey } from "../../../core/src/routes.js";
 
 type Vec = [number, number, number];
 /** Heights are in hex radii, so relief shrinks with the hexes near the poles. */
@@ -36,7 +36,13 @@ export interface GlobeColors {
   railroad: string;
   river: string;
   grid: string;
-  theme: string;
+  ice: string;
+  rock: string;
+  leaf: string;
+  /** Leaves out mountains, hills and trees. */
+  plain?: boolean;
+  /** Land borders keep the empire color instead of darkening it. */
+  bright?: boolean;
 }
 
 export function surface(
@@ -310,6 +316,9 @@ export function buildGlobe(
     }
   }
 
+  const links = new Set(
+    drawnRoutes(world).map(({ tiles: [a, b] }) => routeLinkKey(a, b)),
+  );
   const hasRoute = (t?: Tile | null) =>
     t?.routeKnown === true && (t.routeId != null || t.route != null);
   const riverEnds = new Set<string>();
@@ -367,8 +376,9 @@ export function buildGlobe(
       }
       return;
     }
+    if (colors.plain) return;
     if (tile.elevation === "mountain") {
-      const rock = shade("#8b8a83", 0.22),
+      const rock = shade(colors.rock, 0.22),
         snow = shade("#fbfaf5", 0.04);
       peak(
         0,
@@ -420,7 +430,7 @@ export function buildGlobe(
     const feature = String(tile.feature ?? "");
     if (/FOREST|JUNGLE/.test(feature)) {
       const jungle = feature.includes("JUNGLE");
-      const leaf = jungle ? "#3f7f3a" : "#3c6a45";
+      const leaf = mixColor(colors.leaf, "#4b9440", jungle ? 0.35 : 0.08);
       const hills = tile.elevation === "hills";
       for (let i = 0; i < 9; i++) {
         const angle = corners[(start + i) % 6] + (next() - 0.5) * 0.5;
@@ -499,7 +509,10 @@ export function buildGlobe(
       });
       if (edges.some(Boolean)) {
         const owner = colors.owner(tile.owner);
-        const line = isLand(tile) ? mixColor(owner, colors.border, 0.5) : owner;
+        const line =
+          isLand(tile) && !colors.bright
+            ? mixColor(owner, colors.border, 0.35)
+            : owner;
         local([cx, cy]).strip(
           borders,
           edges,
@@ -534,7 +547,11 @@ export function buildGlobe(
       }
       for (let i = 0; i < 6; i++) {
         const next = adjacent(tile, i);
-        if (!hasRoute(next)) continue;
+        if (
+          !next ||
+          !links.has(routeLinkKey([tile.x, tile.y], [next.x, next.y]))
+        )
+          continue;
         const rail =
           /RAIL/.test(String(tile.route)) && /RAIL/.test(String(next!.route));
         const pillaged = tile.routePillaged || next!.routePillaged;
@@ -613,7 +630,7 @@ export function buildGlobe(
     for (let x = grid.width; x < grid.columns; x++)
       water(x, y, colors.water, null);
 
-  for (const north of [true, false]) polarCap(land, grid, north);
+  for (const north of [true, false]) polarCap(land, grid, north, colors.ice);
 
   const hexGrid = new BufferGeometry();
   hexGrid.setAttribute("position", new Float32BufferAttribute(lines, 3));
@@ -631,7 +648,7 @@ export function buildGlobe(
  * No hex tiling closes over a sphere, so the last row's zigzag edge steps up to
  * one large hexagon at the pole.
  */
-function polarCap(into: Builder, grid: GlobeGrid, north: boolean) {
+function polarCap(into: Builder, grid: GlobeGrid, north: boolean, ice: string) {
   const sign = north ? 1 : -1;
   const row = north ? grid.height - 1 : 0;
   const rim: Point[] = [];
@@ -656,8 +673,8 @@ function polarCap(into: Builder, grid: GlobeGrid, north: boolean) {
     const within = (((longitude % third) + third) % third) - third / 2;
     return (circumradius * Math.cos(third / 2)) / Math.cos(within);
   };
-  const shelf = mixColor(ICE_COLOR, "#a9cbd8", 0.28),
-    side = mixColor(ICE_COLOR, "#7fb0c4", 0.45);
+  const shelf = mixColor(ice, "#a9cbd8", 0.28),
+    side = mixColor(ice, "#7fb0c4", 0.45);
   const size = reach * 0.78;
   const face = (
     a: Vec,
@@ -723,7 +740,7 @@ function polarCap(into: Builder, grid: GlobeGrid, north: boolean) {
         point(b, b1 * outer, HIGH),
         point(b, b1 * inner, HIGH),
         point(a, a1 * inner, HIGH),
-        ICE_COLOR,
+        ice,
         true,
       );
     }

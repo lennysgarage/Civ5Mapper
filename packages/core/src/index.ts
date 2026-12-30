@@ -143,7 +143,7 @@ export function renderSvg(
         ? p.wrapJson(style)
         : null,
     options.captions ?? null,
-    culture ? "political" : (options.mode ?? "political"),
+    options.mode ?? "political",
     options.interactive ?? false,
   );
   return culture ? cultureSvg(svg, world, perspective ?? null) : svg;

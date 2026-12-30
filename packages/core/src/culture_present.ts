@@ -196,14 +196,6 @@ export const CULTURE_PATTERN =
   '<pattern id="culture-unknown" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#dadada"/><path d="M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6" stroke="#858585" stroke-width="1.5"/></pattern>';
 export function cultureSvg(svg: string, world: World, source: number | null) {
   svg = svg.replace(
-    /(<title>)Political map([^<]*<\/title>)/,
-    "$1Tourism influence$2",
-  );
-  svg = svg.replace(
-    /(<text\b[^>]*>)Political map([^<]*<\/text>)/,
-    "$1Tourism influence$2",
-  );
-  svg = svg.replace(
     /<svg\b/,
     `<svg aria-label="${escape(cultureLegend(world, source))}"`,
   );
@@ -290,5 +282,5 @@ export function cultureLegendSvg(
               `<rect x="${x + 12 + i * 82}" y="${y + 71}" width="12" height="10" fill="${cultureColor(percent)}"/><text x="${x + 29 + i * 82}" y="${y + 80}" font-family="sans-serif" font-size="11">${percent}%</text>`,
           )
           .join("");
-  return `<rect x="${x}" y="${y}" width="${width}" height="${cultureLegendHeight(world, width)}" fill="#faf7f0"/>${lines.map((line, i) => `<text x="${x + 12}" y="${y + 15 + i * 15}" font-family="sans-serif" font-size="11">${escape(line)}</text>`).join("")}${keys}`;
+  return `<rect x="${x}" y="${y}" width="${width}" height="${cultureLegendHeight(world, width)}" fill="#faf7f0"/><style>.culture-legend text{fill:#292a28;stroke:none}</style>${lines.map((line, i) => `<text x="${x + 12}" y="${y + 15 + i * 15}" font-family="sans-serif" font-size="11">${escape(line)}</text>`).join("")}${keys}`;
 }
