@@ -1,10 +1,15 @@
 import "./app.css";
 import viewerCss from "../../../assets/viewer.css?raw";
 import viewerJs from "../../../dist/viewer/viewer.js?raw";
-import { renderHtml } from "../../core/src/html.js";
+import { renderHtml, renderView, viewerStyle } from "../../core/src/html.js";
 import { interfaceCss } from "../../core/src/presentation.js";
 import { STYLES } from "../../core/src/styles.js";
-import { renderSvg, captionText, type World } from "../../core/src/index.js";
+import {
+  renderSvg,
+  captionText,
+  modeProblem,
+  type World,
+} from "../../core/src/index.js";
 import { metadataNeeds } from "../../core/src/browser_metadata.js";
 const el = (id: string) => document.getElementById(id) as any;
 const assets = { css: viewerCss, js: viewerJs };
@@ -218,36 +223,38 @@ function mount(
   ready?: () => void,
   resetLayers = false,
 ) {
-  const style = {
-    ...STYLES[el("style").value],
-    armyIcons: "detailed",
-    showMilitarySummary: true,
-  };
-  let documentText = renderHtml(
-    world,
-    assets,
-    style,
-    el("playback").hidden ? "political" : el("replay-mode").value,
-  );
-  if (currentReplay && el("captions").checked) {
-    const svg = renderSvg(world, STYLES[el("style").value], {
-      mode: el("replay-mode").value,
-      captions: captionText(notes, world, style),
-      interactive: true,
-    });
-    documentText = documentText.replace(
-      new RegExp(
-        `(<template id="map-${el("replay-mode").value}">)[\\s\\S]*?(</template>)`,
-      ),
-      (_all, a, b) => a + svg + b,
-    );
-  }
+  const name = el("style").value,
+    style = viewerStyle(name);
+  const replayMode = el("replay-mode").value;
+  const captions =
+    currentReplay && el("captions").checked
+      ? captionText(notes, world, style)
+      : null;
+  const drawView = (mode: string) =>
+    captions && mode === replayMode
+      ? renderSvg(world, STYLES[name], { mode, captions, interactive: true })
+      : renderView(world, style, mode);
   const viewer = el("viewer");
   const previous = resetView
     ? null
     : viewer.contentWindow?.civmapperViewer?.getState();
   if (previous && resetLayers) delete previous.layers;
   if (previous && selectedMode) previous.mode = selectedMode;
+  // Open on the view that restoreState will ask for, so only that is drawn.
+  const mode =
+    previous && !modeProblem(world, previous.mode)
+      ? previous.mode
+      : el("playback").hidden
+        ? "political"
+        : replayMode;
+  const documentText = renderHtml(
+    world,
+    assets,
+    style,
+    mode,
+    undefined,
+    drawView,
+  );
   el("replay-mode").querySelector('[value="physical"]').disabled =
     !world.tiles.every(
       (t) => typeof t.terrain === "string" && t.terrain.length > 0,
@@ -262,6 +269,7 @@ function mount(
     });
     ready?.();
   };
+  viewer.drawView = drawView;
   viewer.srcdoc = documentText;
   viewer.hidden = false;
   drawn.map = world;

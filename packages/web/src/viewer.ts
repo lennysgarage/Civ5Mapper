@@ -733,11 +733,32 @@ export function mountViewer(root: Document = document) {
         : `Influence from ${label(perspective)}`,
     );
   });
+  /** The site draws a view when it is first opened; an exported page has all. */
+  function templateFor(mode) {
+    const id = `map-${mode}`;
+    const drawn = document.getElementById(id);
+    const drawView = (window.frameElement as any)?.drawView;
+    if (drawn || !drawView || mode in data.unavailable) return drawn;
+    const template = document.createElement("template");
+    template.id = id;
+    try {
+      template.innerHTML = drawView(mode);
+    } catch (error) {
+      data.unavailable[mode] = error.message;
+      modeSelect.querySelector(`[value="${mode}"]`).disabled = true;
+      showDetails("This view cannot be drawn", [["Reason", error.message]]);
+      return null;
+    }
+    return document.body.appendChild(template);
+  }
   function setMode(mode) {
     const previousMode = activeMode;
     const previousReligion = selectedReligion;
-    const template = document.getElementById(`map-${mode}`);
-    if (!template) return;
+    const template = templateFor(mode);
+    if (!template) {
+      if (activeMode) modeSelect.value = activeMode;
+      return;
+    }
     const previous =
       view && base
         ? { x: view.x / base.w, y: view.y / base.h, w: view.w / base.w }
@@ -1213,7 +1234,7 @@ export function mountViewer(root: Document = document) {
       Object.assign(playerGroups, state.playerGroups);
       for (const check of document.querySelectorAll("[data-player-group]"))
         check.checked = playerGroups[check.dataset.playerGroup];
-      if (document.getElementById(`map-${state.mode}`)) setMode(state.mode);
+      setMode(state.mode);
       applyLayers();
       applyPlayerFilters();
       if (state.view) {

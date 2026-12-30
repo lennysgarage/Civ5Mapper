@@ -182,7 +182,7 @@ node scripts/validate_units.mjs artifacts/save-corpus -o artifacts/unit-report.j
 node scripts/validate_html.mjs map.html /path/to/chrome artifacts/browser-report.json
 ```
 
-400 automated tests cover binary fixtures, truncation, mismatches, SVG parity,
+402 automated tests cover binary fixtures, truncation, mismatches, SVG parity,
 SQLite metadata, CLI behavior and PNG/GIF exports. Tests include 312 synthetic
 comparison cases captured from the retired Python implementation. The
 [TypeScript migration report](docs/typescript-migration.md) records real-file

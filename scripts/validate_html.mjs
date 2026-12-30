@@ -1214,6 +1214,8 @@ try {
     );
     for (const expected of Object.values(expectedExample)) {
       delete expected.inspection;
+      // The site's own page leaves this out; World JSON keeps it.
+      for (const tile of expected.tiles) delete tile.visibility;
       expected.civilizations.sort((a, b) => a.id - b.id);
       expected.tiles.sort((a, b) => a.y - b.y || a.x - b.x);
       expected.cities.sort((a, b) => String(a.id).localeCompare(String(b.id)));

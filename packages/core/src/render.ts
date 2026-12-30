@@ -753,6 +753,12 @@ export function caption_footer(
   compat.extend(out, ["</g>", "</g>"]);
   return out;
 }
+/** Why the terrain view cannot be drawn, or null. */
+export function terrainAvailability(world: any): string | null {
+  if (world.tiles.every((t: any) => typeof t.terrain === "string" && t.terrain))
+    return null;
+  return "physical mode requires resolved terrain names; supply a matching --ruleset for save extraction or a matching --map for replay rendering";
+}
 export function army_groups(world: any): any {
   let civs: any,
     groups: any,
@@ -1182,38 +1188,9 @@ export function render_svg(
   armies = compat.truth(compat.eq(mode, "army"))
     ? army_groups(world)
     : compat.dict([]);
-  if (
-    compat.truth(
-      compat.and(
-        () => compat.eq(mode, "physical"),
-        () =>
-          compat.any(
-            (() => {
-              const __v65: any[] = [];
-              for (const __v66 of compat.iter(compat.get(world, "tiles"))) {
-                let t: any = __v66;
-                __v65.push(
-                  compat.or(
-                    () =>
-                      !compat.truth(
-                        compat.isinstance(
-                          compat.get(t, "terrain", null),
-                          compat.str,
-                        ),
-                      ),
-                    () => !compat.truth(compat.get(t, "terrain")),
-                  ),
-                );
-              }
-              return __v65;
-            })(),
-          ),
-      ),
-    )
-  ) {
-    throw new compat.ParseError(
-      "physical mode requires resolved terrain names; supply a matching --ruleset for save extraction or a matching --map for replay rendering",
-    );
+  if (mode === "physical") {
+    const unavailable = terrainAvailability(religionWorld);
+    if (unavailable) throw new compat.ParseError(unavailable);
   }
   config = compat.dict(DEFAULT_STYLE);
   if (compat.truth(style)) {
