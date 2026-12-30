@@ -10,8 +10,8 @@
     <header>
       <strong>CivMapper</strong>
       <div id="view-switch" class="segments" role="group" aria-label="View">
-        <button id="view-map" aria-pressed="true">Map</button
-        ><button id="view-globe" aria-pressed="false">Globe</button>
+        <button id="view-map" aria-pressed="false">Map</button
+        ><button id="view-globe" aria-pressed="true">Globe</button>
       </div>
       <label
         >Style
@@ -33,7 +33,7 @@
         hidden
       ></span
       ><span id="message" role="status"
-        >Drop a save to explore its world. Files stay on your device.</span
+        >Saves are read in your browser and never uploaded.</span
       >
     </header>
     <details id="inputs">
@@ -159,14 +159,14 @@
         <button id="cancel-upload">Cancel</button>
       </section>
       <div id="welcome">
-        <h1>Your world, mapped.</h1>
+        <h1>Open a Civ 5 save</h1>
         <p>
           Drop a Civilization V save anywhere in the highlighted area, or choose
           Open save.
         </p>
         <p>
-          Explore political, physical and army views. Export the visible map as
-          PNG or SVG.
+          Explore empires, terrain and armies on a globe or a flat map, and
+          export what you see.
         </p>
         <button id="load-example">Load example</button>
         <p class="hint">Try a real multiplayer save without choosing a file.</p>
@@ -201,7 +201,7 @@
         <div id="globe-tools" role="toolbar" aria-label="Globe controls">
           <button id="globe-out" aria-label="Zoom out">−</button
           ><button id="globe-in" aria-label="Zoom in">+</button
-          ><button id="globe-home">Whole globe</button
+          ><button id="globe-home">Reset view</button
           ><button id="globe-spin" aria-pressed="false">Spin</button>
           <details id="globe-layers">
             <summary>Layers</summary>

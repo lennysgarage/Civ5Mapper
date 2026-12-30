@@ -87,6 +87,8 @@ export const STAGES: Record<
 };
 
 const FOV = 32;
+/** How far zooming out goes, as a multiple of the whole-globe distance. */
+const FARTHEST = 3;
 /** Halfway keeps hexes near-regular without shrinking northern empires much. */
 const EVENNESS = 0.5;
 const smoothstep = (a: number, b: number, x: number) => {
@@ -578,7 +580,7 @@ export class GlobeView {
     this.flight = null;
     this.targetAltitude = Math.max(
       this.closest,
-      Math.min(this.fit * 1.6, this.targetAltitude * factor),
+      Math.min(this.fit * FARTHEST, this.targetAltitude * factor),
     );
     this.dirty = true;
   }

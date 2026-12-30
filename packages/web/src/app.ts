@@ -9,7 +9,10 @@ const el = (id: string) => document.getElementById(id) as any;
 const assets = { css: viewerCss, js: viewerJs };
 let session: any = null;
 type View = "map" | "globe";
-let view: View = location.hash === "#globe" ? "globe" : "map";
+/** The globe opens unless the address asks for the map. */
+const viewFromAddress = (): View =>
+  location.hash === "#map" ? "map" : "globe";
+let view = viewFromAddress();
 let globe: import("./globe/index.js").Globe | null = null;
 /** What each view last drew, so a hidden one catches up only when opened. */
 const drawn: Record<View, World | null> = { map: null, globe: null };
@@ -109,14 +112,16 @@ function request(action: string, inputs: any) {
   worker.postMessage({ id: active, action, inputs });
 }
 function chrome() {
-  document.body.classList.toggle("globe-view", view === "globe");
+  // The full-window layout waits for a world; the welcome screen has none.
+  if (view === "map") document.body.classList.remove("globe-view");
   for (const name of ["map", "globe"])
     el(`view-${name}`).setAttribute("aria-pressed", String(name === view));
 }
-/** three.js is only fetched by people who open the globe. */
+/** A separate chunk, so opening the app at #map never fetches three.js. */
+const globeModule = () => import("./globe/index.js");
 async function loadGlobe() {
   if (globe) return globe;
-  const { Globe } = await import("./globe/index.js");
+  const { Globe } = await globeModule();
   try {
     globe = new Globe();
   } catch {
@@ -127,6 +132,8 @@ async function loadGlobe() {
   return globe;
 }
 function drawGlobe(world: World, resetView = false) {
+  document.body.classList.add("globe-view");
+  if (resetView) el("inputs").open = false;
   el("viewer").hidden = true;
   el("welcome").hidden = true;
   el("drop-hint").hidden = true;
@@ -156,7 +163,8 @@ function draw(
   layersPending ||= resetLayers;
   if (view === "globe") {
     drawGlobe(world, resetView);
-    ready?.();
+    // Like the map's load event, this waits for the caller to store the world.
+    if (ready) queueMicrotask(ready);
   } else
     mount(
       world,
@@ -176,7 +184,7 @@ async function setView(next: View) {
   }
   if (busy) return;
   view = next;
-  history.replaceState(null, "", next === "globe" ? "#globe" : "#");
+  history.replaceState(null, "", `#${next}`);
   chrome();
   if (!currentWorld) return;
   if (next === "globe") {
@@ -418,9 +426,9 @@ resetWorker();
 chrome();
 el("view-map").onclick = () => setView("map");
 el("view-globe").onclick = () => setView("globe");
-window.addEventListener("hashchange", () =>
-  setView(location.hash === "#globe" ? "globe" : "map"),
-);
+window.addEventListener("hashchange", () => setView(viewFromAddress()));
+// Fetch the globe while the visitor picks a file. A failure shows up on use.
+if (view === "globe") globeModule().catch(() => {});
 el("save").addEventListener("change", () => loadSave());
 el("load-example").onclick = () => loadSave("example");
 el("cancel").onclick = () => {

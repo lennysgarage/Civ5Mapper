@@ -1,9 +1,10 @@
 # Globe view
 
-**Map | Globe** in the header switches views of the same loaded world. The
-address keeps `#globe`, so the view can be bookmarked. three.js is downloaded
-only when the globe is first opened; it is bundled with the app, not loaded from
-a CDN. Browsers without WebGL stay on the map and say why.
+The app opens on the globe. **Map | Globe** in the header switches views of the
+same loaded world, and the address follows, so `#map` and `#globe` can be
+bookmarked. three.js is bundled with the app as a separate file, not loaded from
+a CDN; opening the app at `#map` skips it until the globe is chosen. Browsers
+without WebGL show the map instead and say why.
 
 ## Controls
 
@@ -13,7 +14,7 @@ a CDN. Browsers without WebGL stay on the map and say why.
 | Zoom | Scroll or pinch | `+` / `-` |
 | Fly to a hex | Double-click | |
 | Hex details | Click | |
-| Whole globe | **Whole globe** | `0` |
+| Reset view | **Reset view** | `0` |
 | Clear selection | Close the card | `Escape` |
 
 Zooming in leans the camera toward the horizon. The side panel switches between
@@ -22,9 +23,10 @@ with its allied city-states, or a majority religion. **Layers** hides names,
 cities, wonders, borders, roads, rivers and the sea grid. **Export PNG** saves the
 current view, centered and without the panels, at up to twice the screen size.
 
-Database selection, replay loading, JSON and GIF downloads, SVG export, player
-group filters, tourism and follower-share heatmaps remain on the map. A replay
-loaded there plays on the globe with the same controls.
+**Game databases and replay tools** is on the welcome screen. Once a world is open
+it moves out of the way: switch to the map to use it again. Replays play on
+either view with the same controls. JSON and GIF downloads, SVG export, player
+group filters, tourism and follower-share heatmaps are only on the map.
 
 ## Projection
 

@@ -47,15 +47,17 @@ npm run dev
 Open the local URL printed by Vite. Choose or drop a `.Civ5Save` or normalized
 world JSON, or click **Load example** on the welcome screen. The example
 is fetched and opened only when requested; the app starts with an empty map.
+
+Worlds open on the **Globe**, which shows empires, terrain, armies and majority
+religion, follows the selected style, and plays loaded replays. Drag to turn it,
+scroll or pinch to zoom, and pick an empire to spotlight it.
+[Globe details](docs/globe.md).
+
+Switch to **Map** in the header, or open the app at `#map`, for the flat map.
 Select a style, explore the political, physical and army views,
 then use **Export PNG** or **Export SVG** inside the map viewer. Exports use the
 current viewport, layers, player filters and highlighted empire. **Fit map**
 exports the whole world. World JSON is available above the viewer.
-
-Switch between **Map** and **Globe** in the header, or open the app at `#globe`.
-The globe shows empires, terrain, armies and majority religion for the same save,
-follows the selected style, and plays loaded replays. Drag to turn it, scroll or
-pinch to zoom, and pick an empire to spotlight it. [Globe details](docs/globe.md).
 
 Parsing, decompression, database enrichment and GIF rendering run in a
 worker. **Cancel** interrupts that worker and preserves the last valid map.
