@@ -79,6 +79,7 @@ export class Globe {
     el("globe-spin").onclick = () =>
       this.view.setSpin(
         el("globe-spin").getAttribute("aria-pressed") !== "true",
+        true,
       );
     for (const box of el("globe-layers").querySelectorAll("input"))
       box.onchange = () => this.view.setLayer(box.value as Layer, box.checked);

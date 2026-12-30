@@ -186,6 +186,8 @@ export class GlobeView {
   private last = 0;
   private dirty = true;
   private spinning = false;
+  /** Chosen with the Spin button, so only the button ends it. */
+  private spinKept = false;
   private hovered = "";
 
   constructor(
@@ -557,7 +559,7 @@ export class GlobeView {
     this.fly(longitude, latitude, altitude);
   }
   private fly(longitude: number, latitude: number, altitude: number) {
-    this.setSpin(false);
+    this.endIntroSpin();
     this.velocity = [0, 0];
     const turn = Math.PI * 2;
     const delta =
@@ -584,11 +586,16 @@ export class GlobeView {
     );
     this.dirty = true;
   }
-  setSpin(on: boolean) {
+  setSpin(on: boolean, keep = false) {
+    this.spinKept = on && (keep || this.spinKept);
     if (this.spinning === on) return;
     this.spinning = on;
     this.dirty = true;
     this.events.spin(on);
+  }
+  /** The turn shown when a world opens gives way to the first gesture. */
+  private endIntroSpin() {
+    if (!this.spinKept) this.setSpin(false);
   }
   private aim() {
     const [w, h] = this.size;
@@ -689,7 +696,8 @@ export class GlobeView {
       if (t >= 1) this.flight = null;
       this.dirty = true;
     }
-    if (this.spinning) {
+    // Holding the globe or flying to a place pauses the turn.
+    if (this.spinning && !this.flight && !this.pointers.size) {
       this.longitude -= dt * 0.07;
       this.dirty = true;
     }
@@ -872,7 +880,7 @@ export class GlobeView {
       this.targetAltitude = this.altitude;
       if (this.pointers.size === 1) this.moved = 0;
       if (this.pointers.size === 2) this.pinch = spread();
-      this.setSpin(false);
+      this.endIntroSpin();
     });
     canvas.addEventListener("pointermove", (e) => {
       const p = point(e),
@@ -931,7 +939,7 @@ export class GlobeView {
       "wheel",
       (e) => {
         e.preventDefault();
-        this.setSpin(false);
+        this.endIntroSpin();
         const p = point(e),
           before = this.targetAltitude;
         const lines = e.deltaMode === 1 ? 32 : 1;
@@ -966,7 +974,7 @@ export class GlobeView {
       };
       if (!moves[e.key] || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
-      if (e.key !== "Escape") this.setSpin(false);
+      if (e.key !== "Escape") this.endIntroSpin();
       moves[e.key]();
     });
   }
