@@ -245,3 +245,342 @@ button:disabled {
 #inputs .hint {
   max-width: 1000px;
 }
+
+.segments {
+  display: inline-flex;
+}
+.segments button {
+  border-radius: 0;
+  margin-left: -1px;
+}
+.segments button:first-child {
+  border-radius: 5px 0 0 5px;
+  margin-left: 0;
+}
+.segments button:last-child {
+  border-radius: 0 5px 5px 0;
+}
+.segments button[aria-pressed="true"] {
+  background: #315465;
+  border-color: #315465;
+  color: #fffdf7;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #d39a24;
+  outline-offset: 1px;
+}
+
+/* The globe fills the window; database, replay and JSON tools stay on the map. */
+.globe-view {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.globe-view #inputs,
+.globe-view #downloads {
+  display: none;
+}
+.globe-view main {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.globe-view #loading-panel.with-map {
+  position: absolute;
+  inset: 16px 16px auto;
+  width: min(420px, calc(100% - 32px));
+  margin: 0 auto;
+  z-index: 5;
+  background: #f9f5ea;
+  border: 1px solid #c9c1ac;
+  border-radius: 8px;
+}
+#globe {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-size: 14px;
+}
+#globe-stage,
+#globe-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#globe-stage canvas:first-child {
+  cursor: grab;
+  touch-action: none;
+}
+#globe-stage canvas.dragging {
+  cursor: grabbing;
+}
+#globe-stage canvas:focus-visible {
+  outline: 3px solid #d39a24;
+  outline-offset: -3px;
+}
+#globe-stage .globe-overlay {
+  pointer-events: none;
+}
+#globe-panel,
+#globe-card,
+#globe-caption,
+#globe-layers > div {
+  background: #f9f5ea;
+  border: 1px solid #c9c1ac;
+  border-radius: 8px;
+}
+#globe-panel {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: 296px;
+  max-height: calc(100% - 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+#globe h2 {
+  font:
+    700 22px Georgia,
+    serif;
+  margin: 0;
+}
+#globe h3 {
+  font: inherit;
+  font-weight: 600;
+  margin: 12px 0 4px;
+}
+#globe-roster h3:first-child {
+  margin-top: 0;
+}
+#globe-title p {
+  margin: 2px 0 0;
+  color: #56666e;
+  line-height: 1.4;
+}
+#globe-modes button {
+  flex: auto;
+  padding: 7px 4px;
+  font-size: 14px;
+}
+#globe-modes {
+  display: flex;
+}
+#globe-find {
+  font: inherit;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #b6b6a5;
+  border-radius: 5px;
+  background: #fffdf7;
+  color: inherit;
+}
+#globe-roster {
+  overflow-y: auto;
+  min-height: 0;
+  margin: 0 -8px -8px;
+  padding: 0 8px 8px;
+}
+.roster-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+}
+.roster-row:hover {
+  background: #efe8d6;
+}
+.roster-row[aria-pressed="true"] {
+  background: #e4dcc6;
+  border-color: #b6a981;
+}
+.swatch {
+  flex: none;
+  width: 16px;
+  height: 18px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.roster-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roster-detail {
+  color: #56666e;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#globe-card {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 250px;
+  max-height: calc(100% - 100px);
+  overflow-y: auto;
+  padding: 16px;
+}
+#globe-card h2 {
+  font-size: 19px;
+  padding-right: 24px;
+}
+#globe-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 5px 14px;
+  margin: 10px 0 0;
+}
+#globe-card dt {
+  color: #56666e;
+}
+#globe-card dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#globe-card ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.card-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+}
+#globe-tools {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 6px;
+}
+#globe-tools > button[aria-pressed="true"] {
+  background: #315465;
+  border-color: #315465;
+  color: #fffdf7;
+}
+#globe-in,
+#globe-out {
+  min-width: 38px;
+}
+#globe-layers {
+  position: relative;
+}
+#globe-layers summary {
+  list-style: none;
+  border: 1px solid #b6b6a5;
+  border-radius: 5px;
+  background: #fffdf7;
+  padding: 8px 10px;
+  font-size: 16px;
+  cursor: pointer;
+}
+#globe-layers summary::-webkit-details-marker {
+  display: none;
+}
+#globe-layers > div {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: 180px;
+  padding: 8px 12px;
+}
+#globe-layers label {
+  padding: 5px 0;
+}
+#globe-caption {
+  position: absolute;
+  bottom: 72px;
+  right: 16px;
+  max-width: min(520px, calc(100% - 344px));
+  padding: 8px 14px;
+  line-height: 1.4;
+}
+#globe-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: 240px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  background: #1d2f38;
+  color: #fffdf7;
+  font-size: 13px;
+  pointer-events: none;
+}
+#globe-tip span {
+  display: block;
+}
+@media (max-width: 760px) {
+  .globe-view header .choose input {
+    max-width: 130px;
+  }
+  .globe-view #message {
+    display: none;
+  }
+  #globe-panel {
+    inset: auto 0 0;
+    width: auto;
+    max-height: 40%;
+    padding: 12px;
+    gap: 8px;
+    border-radius: 12px 12px 0 0;
+    border-width: 1px 0 0;
+  }
+  #globe-title {
+    display: none;
+  }
+  #globe-tools {
+    top: 10px;
+    bottom: auto;
+    left: 10px;
+    right: 10px;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  #globe-tools button,
+  #globe-layers summary {
+    padding: 8px 7px;
+    font-size: 14px;
+  }
+  #globe-in,
+  #globe-out {
+    min-width: 34px;
+  }
+  #globe-layers > div {
+    top: calc(100% + 8px);
+    bottom: auto;
+    right: auto;
+    left: 0;
+    z-index: 2;
+  }
+  #globe-card {
+    top: 60px;
+    right: 10px;
+    width: min(230px, calc(100% - 20px));
+    max-height: 45%;
+  }
+  #globe-caption {
+    top: 60px;
+    bottom: auto;
+    left: 10px;
+    right: 10px;
+    max-width: none;
+  }
+}

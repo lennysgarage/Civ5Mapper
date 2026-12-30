@@ -31,6 +31,10 @@ PNG and SVG exports capture the current view.
 | [![Parchment map with warm, muted empire colors and serif labels](docs/images/browser-parchment.png)](docs/images/browser-parchment.png) | [![Minimalist map with pale oceans, lighter empire colors and fewer visible details](docs/images/browser-minimalist.png)](docs/images/browser-minimalist.png) |
 | Warm inks, muted water and serif labels. | Lighter colors, with roads and the hex grid off by default. |
 
+[![The same world wrapped around a globe, with raised mountains and forests, empire names on the ground and a side panel listing players](docs/images/browser-globe.png)](docs/images/browser-globe.png)
+
+**Globe** — the same save on a sphere you can spin, tilt and zoom into.
+
 ## Browser application
 
 Install Node **22.12+**, then:
@@ -47,6 +51,11 @@ Select a style, explore the political, physical and army views,
 then use **Export PNG** or **Export SVG** inside the map viewer. Exports use the
 current viewport, layers, player filters and highlighted empire. **Fit map**
 exports the whole world. World JSON is available above the viewer.
+
+Switch between **Map** and **Globe** in the header, or open the app at `#globe`.
+The globe shows empires, terrain, armies and majority religion for the same save,
+follows the selected style, and plays loaded replays. Drag to turn it, scroll or
+pinch to zoom, and pick an empire to spotlight it. [Globe details](docs/globe.md).
 
 Parsing, decompression, database enrichment and GIF rendering run in a
 worker. **Cancel** interrupts that worker and preserves the last valid map.
