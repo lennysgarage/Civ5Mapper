@@ -32,6 +32,8 @@ Use the repository root, build command **`npm run build`**, and deploy command
 at `dist/web`, avoiding application detection at the npm workspace root. Set
 its `name` to the Worker name selected in the dashboard (currently: `civ5mapper`).
 This deploys static files only; save decoding still runs in the browser.
+Other branches build with **`npx wrangler preview`** and get their own URL. That
+command needs the `previews` block in `wrangler.jsonc`, even though it is empty.
 No Worker script or backend is required. Pages hosting above remains supported.
 
 To validate this configuration locally without publishing:
