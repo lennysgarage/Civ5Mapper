@@ -273,13 +273,13 @@ summary:focus-visible {
   outline-offset: 1px;
 }
 
-/* The globe fills the window; database, replay and JSON tools stay on the map. */
+/* The globe fills the window. Its tools panel shows only while in use. */
 .globe-view {
   display: flex;
   flex-direction: column;
   height: 100dvh;
 }
-.globe-view #inputs,
+.globe-view #inputs:not([open]),
 .globe-view #downloads {
   display: none;
 }
@@ -530,9 +530,6 @@ summary:focus-visible {
 @media (max-width: 760px) {
   .globe-view header .choose input {
     max-width: 130px;
-  }
-  .globe-view #message {
-    display: none;
   }
   #globe-panel {
     inset: auto 0 0;

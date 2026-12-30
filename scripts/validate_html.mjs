@@ -116,6 +116,15 @@ try {
       throw new Error(JSON.stringify(result.exceptionDetails));
     return result.result.value;
   }
+  /** The globe is the default view; the checks below cover the flat map. */
+  async function openMap() {
+    const pressed = (id) =>
+      evaluate(`document.querySelector("#${id}").getAttribute("aria-pressed")`);
+    assert.equal(await pressed("view-globe"), "true");
+    await evaluate('document.querySelector("#view-map").click()');
+    assert.equal(await pressed("view-map"), "true");
+    assert.equal(await evaluate("location.hash"), "#map");
+  }
   function passed(name) {
     results.push(name);
     process.stdout.write(`PASS ${name}\n`);
@@ -140,7 +149,7 @@ try {
         "Server check requires a save file as the fourth argument",
       );
     for (let i = 0; i < 100; i++) {
-      if (await evaluate('document.documentElement.dataset.ready==="true"'))
+      if (await evaluate('document.documentElement?.dataset.ready==="true"'))
         break;
       if (i === 99)
         throw new Error(
@@ -148,6 +157,8 @@ try {
         );
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
+    await openMap();
+    passed("app opens on the globe and switches to the map");
     const { root } = await call("DOM.getDocument");
     for (const [id, input] of [
       ["ruleset", ruleset],
@@ -1181,7 +1192,8 @@ try {
     // Start fresh so cached metadata cannot hide an accidental database fetch.
     const exampleRequests = requests.length;
     await call("Page.navigate", { url: file });
-    await until('document.documentElement.dataset.ready==="true"');
+    await until('document.documentElement?.dataset.ready==="true"');
+    await openMap();
     assert.equal(
       requests.slice(exampleRequests).some((url) => url.includes("/examples/")),
       false,
