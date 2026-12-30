@@ -8,6 +8,7 @@ import {
   Float32BufferAttribute,
   LineBasicMaterial,
   LineSegments,
+  type Material,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
@@ -25,8 +26,9 @@ import {
   WebGLRenderer,
 } from "three";
 import {
-  civilizationColors,
   empireLabelPlaces,
+  globeDrawing,
+  drawingPoint,
   globeGrid,
   tilePainter,
   type GlobeGrid,
@@ -41,10 +43,19 @@ import {
   type World,
 } from "../../../core/src/index.js";
 import { isDark, mixColor } from "../../../core/src/color.js";
-import { THEMES } from "../../../core/src/presentation.js";
-import { STYLES } from "../../../core/src/styles.js";
-import { buildGlobe, nameplate, ringGeometry, surface } from "./mesh.js";
 import {
+  THEMES,
+  empireInk,
+  fadedLand,
+  labelInk,
+  viewColors,
+} from "../../../core/src/presentation.js";
+import type { SurfaceDrawing } from "../../../core/src/cartography.js";
+import { STYLES } from "../../../core/src/styles.js";
+import { Drape, type Region } from "./drape.js";
+import { LAND, buildGlobe, nameplate, ringGeometry, surface } from "./mesh.js";
+import {
+  LIFT,
   cityMarkers,
   armyMarkers,
   drawMarkers,
@@ -100,6 +111,17 @@ export const STAGES: Record<
   },
 };
 
+/**
+ * Light for each kind of ground. Where the ground carries the map's drawing,
+ * key and fill together add up to its true colors; a flat sheet barely shades.
+ */
+const LIGHT = {
+  modeled: { key: 2.75, warm: "#fff4e0", fill: 1.15, cool: "#dfeaf8" },
+  raised: { key: 1.5, warm: "#fffaf0", fill: 1.95, cool: "#f3f7ff" },
+  flat: { key: 0.55, warm: "#ffffff", fill: 2.6, cool: "#ffffff" },
+};
+/** How long the camera must rest before the view is redrawn sharply. */
+const REST = 140;
 const FOV = 32;
 /** How far zooming out goes, as a multiple of the whole-globe distance. */
 const FARTHEST = 3;
@@ -117,6 +139,42 @@ const direction = (longitude: number, latitude: number) =>
   );
 const reducedMotion = () =>
   matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Everything a frame shows, so that it changes all at once. */
+interface Shown {
+  world: World;
+  grid: GlobeGrid;
+  style: StyleName;
+  mode: GlobeMode;
+  focus: Focus;
+}
+const alliesOf = (world: World, id: number | null) =>
+  world.civilizations
+    .filter((c) => c.allianceKnown === true && c.ally === id)
+    .map((c) => c.id);
+/** Hides layers of the map's drawing and fades what is out of focus. */
+function drawingCss(
+  world: World,
+  focus: Focus,
+  layers: Record<Layer, boolean>,
+) {
+  const parts: Partial<Record<Layer, string>> = {
+    borders:
+      ".border,[data-surface=ribbon],[data-surface=water-edge],[data-surface=outline]",
+    roads: ".route",
+    rivers: ".river",
+    hexGrid: ".hex-grid",
+  };
+  let css = "";
+  for (const [layer, selector] of Object.entries(parts))
+    if (!layers[layer as Layer]) css += `${selector}{display:none}`;
+  if (focus?.kind === "civ") {
+    const kept = [focus.id, ...alliesOf(world, focus.id)];
+    css += `[data-owner]{opacity:.16}${kept.map((id) => `[data-owner="${id}"]`)}{opacity:1}`;
+  } else if (focus)
+    css += `.religion-territory{opacity:.16}.religion-territory[data-religion-id="${focus.id ?? "unknown"}"]{opacity:1}`;
+  return css;
+}
 
 /** Fades by how closely each sight line passes the globe's limb. */
 const glowShader = {
@@ -146,8 +204,15 @@ export class GlobeView {
   private key = new DirectionalLight("#fff4e0", 2.75);
   private fill = new AmbientLight("#dfeaf8", 1.15);
   private raycaster = new Raycaster();
-  private ocean: Mesh<BufferGeometry, MeshPhongMaterial>;
+  private ocean: Mesh<BufferGeometry, Material>;
   private land: Mesh<BufferGeometry, MeshLambertMaterial>;
+  /** Raised land with the map's drawing on it. */
+  private sheet: Mesh<BufferGeometry, MeshLambertMaterial>;
+  private drape: Drape;
+  private drawing: { of: Shown; surface: SurfaceDrawing | null } | null = null;
+  private grounds: Record<"plain" | "sea" | "paper", Material>;
+  /** The sheet's stand-in for when the drawing could not be loaded. */
+  private bare = new MeshLambertMaterial({ vertexColors: true });
   private borders: Mesh<BufferGeometry, MeshLambertMaterial>;
   private roads: Mesh<BufferGeometry, MeshLambertMaterial>;
   private rivers: Mesh<BufferGeometry, MeshLambertMaterial>;
@@ -237,14 +302,17 @@ export class GlobeView {
         polygonOffsetFactor: -order,
         polygonOffsetUnits: -order,
       });
-    this.ocean = new Mesh(
-      empty(),
-      new MeshPhongMaterial({
-        vertexColors: true,
-        specular: "#3d5058",
-        shininess: 26,
-      }),
-    );
+    this.drape = new Drape(this.renderer.capabilities);
+    const gloss = { specular: "#3d5058", shininess: 26 };
+    const map = this.drape.world;
+    this.grounds = {
+      plain: new MeshPhongMaterial({ vertexColors: true, ...gloss }),
+      sea: this.drape.dress(new MeshPhongMaterial({ map, ...gloss })),
+      paper: this.drape.dress(new MeshLambertMaterial({ map })),
+    };
+    this.ocean = new Mesh(empty(), this.grounds.plain);
+    this.sheet = new Mesh(empty(), this.grounds.paper as MeshLambertMaterial);
+    this.sheet.castShadow = true;
     this.land = new Mesh(
       empty(),
       new MeshLambertMaterial({ vertexColors: true }),
@@ -256,6 +324,7 @@ export class GlobeView {
     for (const mesh of [
       this.ocean,
       this.land,
+      this.sheet,
       this.borders,
       this.roads,
       this.rivers,
@@ -326,6 +395,7 @@ export class GlobeView {
       this.stars,
       this.ocean,
       this.land,
+      this.sheet,
       this.borders,
       this.roads,
       this.rivers,
@@ -384,26 +454,88 @@ export class GlobeView {
   setLayer(layer: Layer, on: boolean) {
     this.layers[layer] = on;
     this.applyLayers();
+    // The map's drawing has these lines in it.
+    if (this.shown && THEMES[this.shown.style].globeDrawing)
+      if (["borders", "roads", "rivers", "hexGrid"].includes(layer))
+        this.rebuild();
   }
 
-  private rebuild() {
-    const world = this.world,
-      grid = this.grid;
-    if (!world || !grid) return;
-    const config: any = { ...DEFAULT_STYLE, ...STYLES[this.style] };
-    const theme = THEMES[this.style];
-    const stage = STAGES[this.style];
-    const civs = civilizationColors(world, config);
-    const paint = tilePainter(world, config, this.mode);
-    const focus = this.focus;
+  private shown: Shown | null = null;
+  private building = false;
+  private stale = false;
+  /**
+   * Prepares the current state and then shows it in one step. Changes that
+   * arrive meanwhile wait for the next round, so a fast replay still moves.
+   */
+  private async rebuild() {
+    this.stale = true;
+    if (this.building) return;
+    this.building = true;
+    try {
+      while (this.stale && this.world && this.grid) {
+        this.stale = false;
+        const next: Shown = {
+          world: this.world,
+          grid: this.grid,
+          style: this.style,
+          mode: this.mode,
+          focus: this.focus,
+        };
+        const surface = this.drawingFor(next);
+        if (!surface) this.compose(next, null);
+        else {
+          let hang: (() => void) | null = null;
+          try {
+            hang = await this.drape.load(
+              surface,
+              drawingCss(next.world, next.focus, this.layers),
+            );
+          } catch {
+            // Without the drawing, tiles still have their plain colors.
+          }
+          this.compose(next, hang);
+        }
+      }
+    } finally {
+      this.building = false;
+    }
+  }
+  /** Drawing the map takes a moment; layers and focus only restyle it. */
+  private drawingFor(next: Shown) {
+    const of = this.drawing?.of;
+    if (
+      !of ||
+      of.world !== next.world ||
+      of.style !== next.style ||
+      of.mode !== next.mode
+    )
+      this.drawing = {
+        of: next,
+        surface: globeDrawing(
+          next.world,
+          next.grid,
+          STYLES[next.style],
+          next.mode,
+        ),
+      };
+    return this.drawing!.surface;
+  }
+
+  private compose(next: Shown, hang: (() => void) | null) {
+    this.shown = next;
+    const { world, grid, style, mode, focus } = next;
+    const config: any = { ...DEFAULT_STYLE, ...STYLES[style] };
+    const theme = THEMES[style];
+    const stage = STAGES[style];
+    const drawing = theme.globeDrawing;
+    const flat = drawing === "flat";
+    const civs = viewColors(world, config, mode);
+    const paint = tilePainter(world, config, mode);
+    const kept = focus?.kind === "civ" ? alliesOf(world, focus.id) : [];
     const inFocus = (owner: number | null) =>
-      focus?.kind !== "civ" ||
-      owner === focus.id ||
-      world.civilizations.some(
-        (c) =>
-          c.id === owner && c.allianceKnown === true && c.ally === focus.id,
-      );
-    const faded = mixColor(config.unownedColor, config.oceanColor, 0.42);
+      focus?.kind !== "civ" || owner === focus.id || kept.includes(owner!);
+    hang?.();
+    const faded = fadedLand(config);
     const mute = (color: string) => mixColor(color, faded, 0.86);
     const geometry = buildGlobe(
       world,
@@ -426,20 +558,20 @@ export class GlobeView {
         border: config.borderColor,
         road: config.roadColor,
         railroad: config.railroadColor,
-        river: theme.globeRiver ?? config.riverColor,
+        river: config.riverColor,
         grid: theme.grid.color,
-        ice: theme.globeIce,
+        ice: flat ? theme.ice.fill : theme.globeIce,
         rock: theme.rock,
         leaf: theme.leaf,
-        plain: theme.globePlain && this.mode !== "physical",
         bright: theme.globeBright,
       },
       // Terrain view leaves out territory, as the flat map does.
-      { borders: this.mode !== "physical" },
+      { borders: mode !== "physical", drawing },
     );
     for (const name of [
       "ocean",
       "land",
+      "sheet",
       "borders",
       "roads",
       "rivers",
@@ -449,6 +581,16 @@ export class GlobeView {
       this[name].geometry = geometry[name];
     }
     this.hexGrid.material.color.set(theme.grid.color);
+    this.ocean.material =
+      this.grounds[hang ? (flat ? "paper" : "sea") : "plain"];
+    this.sheet.material = hang
+      ? (this.grounds.paper as MeshLambertMaterial)
+      : this.bare;
+    const light = LIGHT[drawing ?? "modeled"];
+    this.key.color.set(light.warm);
+    this.key.intensity = light.key;
+    this.fill.color.set(light.cool);
+    this.fill.intensity = light.fill;
 
     for (const { mesh } of this.plates) {
       this.scene.remove(mesh);
@@ -457,18 +599,35 @@ export class GlobeView {
       mesh.material.dispose();
     }
     this.plates = [];
+    /** Ground color below a label; its x may run past the seam. */
+    const under = (x: number, y: number) => {
+      const { columns } = grid;
+      const tile = this.tiles.get(
+        `${((x % columns) + columns) % columns},${y}`,
+      );
+      return tile ? paint(tile) : config.oceanColor;
+    };
     const byId = new Map(world.civilizations.map((c) => [c.id, c]));
     for (const place of empireLabelPlaces(world, grid)) {
       const civ = byId.get(place.owner);
       if (civ?.kind !== "major") continue;
+      const ink = drawing
+        ? empireInk(
+            theme,
+            under(Math.floor(place.x / 2), place.y / 3),
+            civs.line.get(place.owner)!,
+            mode === "religion",
+          )
+        : { color: theme.globe.name, halo: theme.globe.nameHalo };
       const { geometry, texture, tiles } = nameplate(
         grid,
         empireLabel(civ, config.empireLabels),
         place,
         {
           font: theme.title,
-          fill: theme.globe.name,
-          halo: theme.globe.nameHalo,
+          fill: ink.color,
+          halo: ink.halo,
+          lift: flat ? 0.02 : LAND + 0.1,
         },
       );
       const mesh = new Mesh(
@@ -490,15 +649,21 @@ export class GlobeView {
       });
     }
 
+    /** Heights are above the ground; a flat sheet has nothing to clear. */
     const at = (x: number, y: number, h: number) =>
-      new Vector3(...surface(grid, ...grid.center(x, y), h));
+      new Vector3(
+        ...surface(grid, ...grid.center(x, y), flat ? h - LIFT : LAND + h),
+      );
     this.markers = [
-      ...(this.mode === "army"
-        ? armyMarkers(armyGroups(world), civs.line, at)
-        : []),
+      ...(mode === "army" ? armyMarkers(armyGroups(world), civs.line, at) : []),
       ...cityMarkers(world, civs.line, at),
-      ...wonderMarkers(world, at),
+      ...wonderMarkers(world, at, !flat),
     ];
+    if (drawing)
+      for (const marker of this.markers) {
+        marker.land = under(...marker.tile);
+        marker.ink = labelInk(theme, marker.land, mode === "religion");
+      }
     for (const marker of this.markers)
       marker.faded =
         focus?.kind === "civ" &&
@@ -512,6 +677,7 @@ export class GlobeView {
     const ring = isDark(config.oceanColor) ? "#fff7dc" : "#2b2a27";
     this.hoverRing.material.color.set(ring);
     this.selectRing.material.color.set(ring);
+    this.unsharp = true;
     this.stage.style.background = `radial-gradient(circle at 55% 45%, ${stage.inner}, ${stage.outer})`;
     this.applyLayers();
   }
@@ -643,7 +809,7 @@ export class GlobeView {
     this.key.target.position.copy(normal);
     this.key.position.copy(normal).addScaledVector(beam, 2);
     this.key.target.updateMatrixWorld();
-    const cast = altitude < this.fit * 0.7;
+    const cast = altitude < this.fit * 0.7 && !this.flat;
     this.key.castShadow = cast;
     if (cast) {
       const reach = Math.max(0.12, Math.min(1, altitude * 0.95));
@@ -694,7 +860,7 @@ export class GlobeView {
   private step(now: number) {
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
-    if (!this.world) return;
+    if (!this.shown) return;
     if (this.flight) {
       const { from, to, start, length, arc } = this.flight;
       const t = length ? Math.min(1, (now - start) / length) : 1;
@@ -727,19 +893,99 @@ export class GlobeView {
         (this.targetAltitude - this.altitude) * (1 - Math.exp(-dt * 12));
       this.dirty = true;
     }
-    if (this.dirty) this.dirty = this.draw(dt);
+    if (this.dirty) {
+      this.dirty = this.draw(dt);
+      this.rested = now;
+      this.unsharp = true;
+    }
+    const drawing = THEMES[this.shown.style].globeDrawing;
+    if (!drawing) return;
+    if (this.drape.step(dt)) this.dirty = true;
+    // Turning never rests, so it gets a patch with room ahead now and then.
+    const turning = this.spinning && !this.flight && !this.pointers.size;
+    if (!this.unsharp || this.pointers.size) return;
+    if (now - this.rested < REST && !(turning && now > this.sharpened)) return;
+    this.sharpened = now + 700;
+    this.sharpen(turning);
+  }
+  private rested = 0;
+  private sharpened = 0;
+  private unsharp = true;
+  /** Redraws the part of the map in view at the screen's own resolution. */
+  private async sharpen(turning: boolean, now = false) {
+    this.unsharp = false;
+    const view = this.region();
+    if (!view) return;
+    const [region, density] = view;
+    if (this.drape.covers(region, density)) return;
+    // Room to nudge the view, and to turn into, before it needs another.
+    const [u, v, du, dv] = region;
+    const ahead = du * (turning ? 0.5 : 0.08),
+      behind = du * 0.08,
+      above = dv * 0.08;
+    const low = Math.max(0, v - above);
+    const width = Math.min(1, du + ahead + behind);
+    await this.drape.sharpen(
+      [u - ahead, low, width, Math.min(1, v + dv + above) - low],
+      density,
+      now,
+    );
+    this.dirty = true;
+  }
+  /** What the camera sees of the drawing, and the pixels a turn of it needs. */
+  private region(): [Region, number] | null {
+    const { grid } = this.shown!;
+    const [w, h] = this.size;
+    let west = Infinity,
+      east = -Infinity,
+      south = Infinity,
+      north = -Infinity;
+    for (let i = 0; i <= 12; i++)
+      for (let j = 0; j <= 10; j++) {
+        const hit = this.pick((w * i) / 12, (h * j) / 10);
+        if (!hit) continue;
+        const turn = 2 * Math.PI;
+        const across =
+          ((((hit[0] - this.longitude + Math.PI) % turn) + turn) % turn) -
+          Math.PI;
+        const [, v] = drawingPoint(grid, ...grid.unproject(...hit));
+        west = Math.min(west, across);
+        east = Math.max(east, across);
+        south = Math.min(south, v);
+        north = Math.max(north, v);
+      }
+    if (east <= west || north <= south) return null;
+    const turn = 2 * Math.PI;
+    south = Math.max(0, south);
+    north = Math.min(1, north);
+    const pixels = h / (2 * Math.tan((FOV * Math.PI) / 360));
+    const away = this.camera.position.distanceTo(
+      direction(this.longitude, this.latitude),
+    );
+    // Hexes in the foreground of a leaning view are larger than the middle's.
+    const hex = (Math.sqrt(3) * grid.hexRadius(this.latitude) * pixels) / away;
+    return [
+      [
+        (this.longitude + west + Math.PI) / turn,
+        south,
+        (east - west) / turn,
+        north - south,
+      ],
+      hex * 1.2 * grid.columns * (this.overlay.width / w),
+    ];
   }
   /** Returns whether label fades still need another frame. */
   private draw(dt: number) {
     this.aim();
     const [w, h] = this.size;
     const pixels = h / (2 * Math.tan((FOV * Math.PI) / 360));
-    const grid = this.grid!;
+    const { grid, style, mode, focus } = this.shown!;
+    const theme = THEMES[style];
     const middle = direction(this.longitude, this.latitude);
     const away = this.camera.position.distanceTo(middle);
     for (const { mesh, owner, latitude, tall } of this.plates) {
       const height = (tall * grid.hexRadius(latitude) * pixels) / away;
-      const focused = this.focus?.kind !== "civ" || this.focus.id === owner;
+      const focused = focus?.kind !== "civ" || focus.id === owner;
       mesh.material.opacity =
         (focused ? 1 : 0.2) *
         smoothstep(6, 11, height) *
@@ -757,10 +1003,11 @@ export class GlobeView {
       height: h,
       pixels,
       grid,
-      theme: THEMES[this.style],
-      stateColor: STYLES[this.style].cityStateLabelColor,
+      theme,
+      stateColor: STYLES[style].cityStateLabelColor,
+      flat: theme.globeDrawing === "flat",
       layers: this.layers,
-      mode: this.mode,
+      mode,
       alphas: this.alphas,
       fade: reducedMotion() ? 1 : dt * 7,
     });
@@ -777,11 +1024,14 @@ export class GlobeView {
     this.hoverRing.visible = false;
     this.scale(ratio);
     try {
+      this.aim();
+      if (THEMES[this.shown!.style].globeDrawing)
+        await this.sharpen(false, true);
       for (let i = 0; i < 12 && this.draw(1); i++);
       output.width = this.overlay.width;
       output.height = this.overlay.height;
       const context = output.getContext("2d")!;
-      const { inner, outer } = STAGES[this.style];
+      const { inner, outer } = STAGES[this.shown!.style];
       const [cx, cy] = [output.width * 0.55, output.height * 0.45];
       const backdrop = context.createRadialGradient(
         cx,
@@ -817,6 +1067,9 @@ export class GlobeView {
   private pinch = 0;
   private lastMove = 0;
 
+  private get flat() {
+    return THEMES[this.shown?.style ?? this.style].globeDrawing === "flat";
+  }
   /** The tile under a screen point; null over the caps and off the globe. */
   tileAt(x: number, y: number): Tile | null {
     const hit = this.pick(x, y);
@@ -831,7 +1084,9 @@ export class GlobeView {
       this.camera,
     );
     const { origin, direction: ray } = this.raycaster.ray;
-    const radius = 1 + 0.12 * this.grid.hexRadius(this.latitude);
+    const radius = this.flat
+      ? 1
+      : 1 + 0.12 * this.grid.hexRadius(this.latitude);
     const b = origin.dot(ray);
     const d = b * b - origin.lengthSq() + radius * radius;
     if (d < 0) return null;
@@ -842,7 +1097,12 @@ export class GlobeView {
     mesh.visible = Boolean(tile);
     if (tile && this.grid) {
       mesh.geometry.dispose();
-      mesh.geometry = ringGeometry(this.grid, tile.x, tile.y);
+      mesh.geometry = ringGeometry(
+        this.grid,
+        tile.x,
+        tile.y,
+        this.flat ? 0.01 : LAND + 0.06,
+      );
     }
     this.dirty = true;
   }

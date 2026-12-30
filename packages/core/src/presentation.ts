@@ -5,6 +5,7 @@
  */
 import {
   colorDistance,
+  contrast,
   easeColor,
   fromOklch,
   isDark,
@@ -75,10 +76,11 @@ export interface Theme {
   /** Color behind the map where it differs from the sea. */
   backdrop?: string;
   globeIce: string;
-  /** For styles whose rivers would pass for borders on the globe. */
-  globeRiver?: string;
-  /** Leave relief and trees off the globe. */
-  globePlain?: boolean;
+  /**
+   * Wrap the map's own drawing around the globe, over raised land with 3D
+   * relief or as a flat sheet. Without it the globe builds its own version.
+   */
+  globeDrawing?: "raised" | "flat";
   /** Globe borders keep the empire color instead of darkening it. */
   globeBright?: boolean;
   interface: {
@@ -136,6 +138,7 @@ export const THEMES: Record<string, Theme> = {
     city: "#fffaf0",
     star: "#f0b63c",
     globeIce: "#e3edf1",
+    globeDrawing: "raised",
     interface: {
       scheme: "light",
       page: "#e7e1d2",
@@ -247,6 +250,7 @@ export const THEMES: Record<string, Theme> = {
     paper: { fiber: "#7b5d33", edge: "#6b431a", frame: "#5a4128" },
     backdrop: "#a98b5a",
     globeIce: "#efe6cc",
+    globeDrawing: "flat",
     interface: {
       scheme: "light",
       page: "#d9c79c",
@@ -298,9 +302,7 @@ export const THEMES: Record<string, Theme> = {
     city: "ink",
     star: "ink",
     globeIce: "#f8fafb",
-    globeRiver: "#7fa9bb",
-    globePlain: true,
-    globeBright: true,
+    globeDrawing: "flat",
     interface: {
       scheme: "light",
       page: "#eef1f2",
@@ -486,6 +488,76 @@ export function claimedWater(
       ? line
       : shade(line, isDark(water) ? 0.3 : -0.3);
   return mixColor(water, tone, claim.tint);
+}
+
+/** Land in the army view steps back, so that unit tokens lead. */
+export function viewColors(
+  world: { civilizations: any[]; tiles: any[] },
+  config: Record<string, any>,
+  mode: string,
+): EmpireColors {
+  const colors = empireColors(world, config);
+  if (mode !== "army") return colors;
+  const { land } = THEMES[config.theme] ?? THEMES.atlas;
+  const [paper, amount] =
+    "to" in land ? [land.to, 0.38] : [config.unownedColor as string, 0.25];
+  for (const [id, color] of colors.land)
+    colors.land.set(id, mixColor(color, paper, amount));
+  return colors;
+}
+/** Land outside a highlighted empire or faith. */
+export const fadedLand = (config: Record<string, any>) =>
+  mixColor(config.unownedColor, config.oceanColor, 0.42);
+
+export interface Ink {
+  color: string;
+  /** Outline color, or "none". */
+  halo: string;
+}
+/** Text for a background. A `measured` view may recolor its land at any time. */
+export function labelInk(
+  theme: Theme,
+  background: string,
+  measured = false,
+): Ink {
+  const { dark, pale, text, halos } = theme;
+  if (measured)
+    return text === "pale"
+      ? { color: pale, halo: dark }
+      : { color: dark, halo: pale };
+  const color = text
+    ? theme[text]
+    : contrast(dark, background) >= contrast(pale, background) * 0.95
+      ? dark
+      : pale;
+  if (!halos) return { color, halo: "none" };
+  // A halo near the land color hides lines behind the text, not the land.
+  if (text === "pale") return { color, halo: dark };
+  return {
+    color,
+    halo:
+      color === dark
+        ? mixColor(background, pale, 0.35)
+        : mixColor(background, dark, 0.3),
+  };
+}
+/** Empire names, which some themes set in a deep or light tone of their own. */
+export function empireInk(
+  theme: Theme,
+  land: string,
+  line: string,
+  measured = false,
+): Ink {
+  const ink = labelInk(theme, land, measured);
+  if (measured || !theme.names) return ink;
+  const [lightness] = oklch(line);
+  return {
+    ...ink,
+    color:
+      theme.names === "deep"
+        ? shade(line, Math.min(0, 0.36 - lightness), 0.85)
+        : shade(line, Math.max(0, 0.9 - lightness), 0.45),
+  };
 }
 
 /** Custom properties for the page around the map; both stylesheets use them. */

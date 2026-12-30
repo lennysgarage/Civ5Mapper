@@ -305,14 +305,15 @@ export function redundantRouteLinks(
 }
 export const routeLinkKey = (a: number[], b: number[]) =>
   [`${a[0]},${a[1]}`, `${b[0]},${b[1]}`].sort().join("|");
-/** The route segments worth drawing, for the flat map and the globe. */
-export function drawnRoutes(world: { game: any; tiles: any[] }): {
+export interface DrawnRoute {
   kind: string;
   pillaged: boolean;
   tiles: number[][];
   start: [number, number];
   end: [number, number];
-}[] {
+}
+/** The route segments worth drawing, for the flat map and the globe. */
+export function drawnRoutes(world: { game: any; tiles: any[] }): DrawnRoute[] {
   const { width, height, wrapX } = world.game;
   const segments: any[] = compat.unwrap(
     route_segments(

@@ -9,6 +9,7 @@ import {
 import {
   HEX_CORNERS,
   HEX_EDGES,
+  drawingPoint,
   type GlobeGrid,
   type Point,
 } from "../../../core/src/globe.js";
@@ -18,8 +19,8 @@ import { drawnRoutes, routeLinkKey } from "../../../core/src/routes.js";
 
 type Vec = [number, number, number];
 /** Heights are in hex radii, so relief shrinks with the hexes near the poles. */
-const LAND = 0.17,
-  BEVEL = 0.055,
+export const LAND = 0.17;
+const BEVEL = 0.055,
   ICE = 0.1,
   SEABED = -0.06;
 const SQRT3 = Math.sqrt(3);
@@ -39,8 +40,6 @@ export interface GlobeColors {
   ice: string;
   rock: string;
   leaf: string;
-  /** Leaves out mountains, hills and trees. */
-  plain?: boolean;
   /** Land borders keep the empire color instead of darkening it. */
   bright?: boolean;
 }
@@ -65,6 +64,7 @@ class Builder {
   private position: number[] = [];
   private normal: number[] = [];
   private color: number[] = [];
+  private uv: number[] = [];
   private cache = new Map<string, Color>();
   private rgb(hex: string) {
     let color = this.cache.get(hex);
@@ -72,7 +72,15 @@ class Builder {
     return color;
   }
   /** Counterclockwise from outside. Smooth faces take the sphere's normals. */
-  triangle(a: Vec, b: Vec, c: Vec, hex: string, smooth = false) {
+  triangle(
+    a: Vec,
+    b: Vec,
+    c: Vec,
+    hex: string,
+    smooth = false,
+    /** Texture coordinates; all or none of a geometry's triangles have them. */
+    uv: Point[] = [],
+  ) {
     const color = this.rgb(hex);
     let normal: Vec = [0, 0, 0];
     if (!smooth) {
@@ -87,6 +95,7 @@ class Builder {
       if (length < 1e-14) return;
       normal = normal.map((n) => n / length) as Vec;
     }
+    for (const point of uv) this.uv.push(...point);
     for (const p of [a, b, c]) {
       this.position.push(...p);
       if (smooth) {
@@ -108,6 +117,8 @@ class Builder {
     );
     geometry.setAttribute("normal", new Float32BufferAttribute(this.normal, 3));
     geometry.setAttribute("color", new Float32BufferAttribute(this.color, 3));
+    if (this.uv.length)
+      geometry.setAttribute("uv", new Float32BufferAttribute(this.uv, 2));
     geometry.computeBoundingSphere();
     return geometry;
   }
@@ -126,6 +137,8 @@ function random(x: number, y: number) {
 export interface GlobeGeometry {
   ocean: BufferGeometry;
   land: BufferGeometry;
+  /** Raised land that carries the map's drawing. */
+  sheet: BufferGeometry;
   borders: BufferGeometry;
   roads: BufferGeometry;
   rivers: BufferGeometry;
@@ -136,10 +149,18 @@ export function buildGlobe(
   world: World,
   grid: GlobeGrid,
   colors: GlobeColors,
-  options: { borders: boolean },
+  options: {
+    borders: boolean;
+    /**
+     * The ground carries the map's drawing, which already has the borders,
+     * roads, rivers, grid and ice; "flat" also has the relief.
+     */
+    drawing?: "raised" | "flat";
+  },
 ): GlobeGeometry {
   const ocean = new Builder(),
     land = new Builder(),
+    sheet = new Builder(),
     borders = new Builder(),
     roads = new Builder(),
     rivers = new Builder();
@@ -150,7 +171,9 @@ export function buildGlobe(
   const cities = new Map(world.cities.map((c) => [`${c.x},${c.y}`, c]));
   const isIce = (t?: Tile | null) => t?.feature === "FEATURE_ICE";
   const isLand = (t?: Tile | null) => t?.landWater === "land";
-  const height = (t?: Tile | null) => (isLand(t) ? LAND : isIce(t) ? ICE : 0);
+  const { drawing } = options;
+  const height = (t?: Tile | null) =>
+    drawing === "flat" ? 0 : isLand(t) ? LAND : isIce(t) && !drawing ? ICE : 0;
   const adjacent = (t: Tile, edge: number) => {
     const next = grid.neighbor(t.x, t.y, edge);
     return next ? (tiles.get(`${next[0]},${next[1]}`) ?? null) : null;
@@ -283,6 +306,59 @@ export function buildGlobe(
     return { corner, offset, strip, peak, house };
   }
 
+  /**
+   * A hex of the map's drawing, beveled like any other tile when raised. Its
+   * own color only shows if the drawing could not be loaded.
+   */
+  function drawn(x: number, y: number, top: number, hex: string) {
+    const [cx, cy] = grid.center(x, y);
+    const into = top ? sheet : ocean;
+    const face = (points: [i: number, reach: number, h: number][]) => {
+      const spots = points.map(([i, reach]): Point => {
+        const [dx, dy] = HEX_CORNERS[i % 6];
+        return [cx + dx * reach, cy + dy * reach];
+      });
+      const [a, b, c] = spots.map(([lx, ly], i) => at(lx, ly, points[i][2]));
+      const uv = spots.map(([lx, ly]) => drawingPoint(grid, lx, ly));
+      // The bevel catches the light; the rest follows the sphere.
+      const flat = points.some(([, , h]) => h !== top);
+      into.triangle(a, b, c, hex, !flat, uv);
+    };
+    const inner = top ? 0.93 : 1;
+    for (let i = 0; i < 6; i++) {
+      face([
+        [0, 0, top],
+        [i + 1, inner, top],
+        [i, inner, top],
+      ]);
+      if (!top) continue;
+      const low = top - BEVEL;
+      face([
+        [i, inner, top],
+        [i + 1, inner, top],
+        [i + 1, 1, low],
+      ]);
+      face([
+        [i, inner, top],
+        [i + 1, 1, low],
+        [i, 1, low],
+      ]);
+    }
+  }
+  function cliffs(tile: Tile, hex: string) {
+    const { corner } = local(grid.center(tile.x, tile.y));
+    const cliff = mixColor(hex, "#4d4233", 0.42);
+    for (let i = 0; i < 6; i++)
+      if (height(adjacent(tile, i)) < LAND)
+        land.quad(
+          corner(i, 1, LAND - BEVEL),
+          corner(i + 1, 1, LAND - BEVEL),
+          corner(i + 1, 1, SEABED),
+          corner(i, 1, SEABED),
+          cliff,
+        );
+  }
+
   function slab(tile: Tile, hex: string, top: number) {
     const { corner, offset } = local(grid.center(tile.x, tile.y));
     const middle = offset(0, 0, top);
@@ -317,7 +393,9 @@ export function buildGlobe(
   }
 
   const links = new Set(
-    drawnRoutes(world).map(({ tiles: [a, b] }) => routeLinkKey(a, b)),
+    (options.drawing ? [] : drawnRoutes(world)).map(({ tiles: [a, b] }) =>
+      routeLinkKey(a, b),
+    ),
   );
   const hasRoute = (t?: Tile | null) =>
     t?.routeKnown === true && (t.routeId != null || t.route != null);
@@ -376,7 +454,6 @@ export function buildGlobe(
       }
       return;
     }
-    if (colors.plain) return;
     if (tile.elevation === "mountain") {
       const rock = shade(colors.rock, 0.22),
         snow = shade("#fbfaf5", 0.04);
@@ -479,6 +556,14 @@ export function buildGlobe(
   for (const tile of world.tiles) {
     const hex = colors.mute(colors.tile(tile), tile.owner);
     const [cx, cy] = grid.center(tile.x, tile.y);
+    if (drawing) {
+      drawn(tile.x, tile.y, height(tile), hex);
+      if (drawing === "raised" && isLand(tile)) {
+        cliffs(tile, hex);
+        decorate(tile, hex);
+      }
+      continue;
+    }
     if (isLand(tile)) {
       slab(tile, hex, LAND);
       decorate(tile, hex);
@@ -628,15 +713,18 @@ export function buildGlobe(
   // Open sea between the edges of a map that does not wrap.
   for (let y = 0; y < grid.height; y++)
     for (let x = grid.width; x < grid.columns; x++)
-      water(x, y, colors.water, null);
+      if (drawing) drawn(x, y, 0, colors.water);
+      else water(x, y, colors.water, null);
 
-  for (const north of [true, false]) polarCap(land, grid, north, colors.ice);
+  for (const north of [true, false])
+    polarCap(land, grid, north, colors.ice, drawing === "flat");
 
   const hexGrid = new BufferGeometry();
   hexGrid.setAttribute("position", new Float32BufferAttribute(lines, 3));
   return {
     ocean: ocean.geometry(),
     land: land.geometry(),
+    sheet: sheet.geometry(),
     borders: borders.geometry(),
     roads: roads.geometry(),
     rivers: rivers.geometry(),
@@ -648,7 +736,13 @@ export function buildGlobe(
  * No hex tiling closes over a sphere, so the last row's zigzag edge steps up to
  * one large hexagon at the pole.
  */
-function polarCap(into: Builder, grid: GlobeGrid, north: boolean, ice: string) {
+function polarCap(
+  into: Builder,
+  grid: GlobeGrid,
+  north: boolean,
+  ice: string,
+  flat: boolean,
+) {
   const sign = north ? 1 : -1;
   const row = north ? grid.height - 1 : 0;
   const rim: Point[] = [];
@@ -673,8 +767,8 @@ function polarCap(into: Builder, grid: GlobeGrid, north: boolean, ice: string) {
     const within = (((longitude % third) + third) % third) - third / 2;
     return (circumradius * Math.cos(third / 2)) / Math.cos(within);
   };
-  const shelf = mixColor(ice, "#a9cbd8", 0.28),
-    side = mixColor(ice, "#7fb0c4", 0.45);
+  const shelf = flat ? ice : mixColor(ice, "#a9cbd8", 0.28),
+    side = flat ? ice : mixColor(ice, "#7fb0c4", 0.45);
   const size = reach * 0.78;
   const face = (
     a: Vec,
@@ -701,8 +795,8 @@ function polarCap(into: Builder, grid: GlobeGrid, north: boolean, ice: string) {
       b = rim[(((i + 1) % rim.length) + rim.length) % rim.length][1];
     return Math.PI / 2 - Math.abs(a + (b - a) * f);
   };
-  const LOW = ICE - 0.02,
-    HIGH = 0.75;
+  const LOW = flat ? 0 : ICE - 0.02,
+    HIGH = flat ? 0 : 0.75;
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i],
       b = i + 1 < ring.length ? ring[i + 1] : ring[0] + 2 * Math.PI;
@@ -752,7 +846,14 @@ export function nameplate(
   grid: GlobeGrid,
   text: string,
   place: { x: number; y: number; run: number },
-  look: { font: string; fill: string; halo: string },
+  look: {
+    font: string;
+    fill: string;
+    /** Or "none". */
+    halo: string;
+    /** Height above the sphere, in hex radii. */
+    lift: number;
+  },
 ) {
   const canvas = document.createElement("canvas"),
     context = canvas.getContext("2d")!;
@@ -770,7 +871,7 @@ export function nameplate(
   context.lineWidth = 15;
   context.strokeStyle = look.halo;
   context.fillStyle = look.fill;
-  context.strokeText(text, pad, canvas.height / 2);
+  if (look.halo !== "none") context.strokeText(text, pad, canvas.height / 2);
   context.fillText(text, pad, canvas.height / 2);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
@@ -793,7 +894,7 @@ export function nameplate(
           grid,
           place.x + ((u - 0.5) * width * 2) / SQRT3,
           place.y + (v - 0.5) * tall * 2,
-          LAND + 0.1,
+          look.lift,
         ),
       );
       uv.push(u, v);
@@ -811,7 +912,12 @@ export function nameplate(
 }
 
 /** A highlight ring around one tile. */
-export function ringGeometry(grid: GlobeGrid, x: number, y: number) {
+export function ringGeometry(
+  grid: GlobeGrid,
+  x: number,
+  y: number,
+  lift: number,
+) {
   const [cx, cy] = grid.center(x, y);
   const position: number[] = [];
   const at = (i: number, k: number) =>
@@ -819,7 +925,7 @@ export function ringGeometry(grid: GlobeGrid, x: number, y: number) {
       grid,
       cx + HEX_CORNERS[i % 6][0] * k,
       cy + HEX_CORNERS[i % 6][1] * k,
-      LAND + 0.06,
+      lift,
     );
   for (let i = 0; i < 6; i++)
     position.push(

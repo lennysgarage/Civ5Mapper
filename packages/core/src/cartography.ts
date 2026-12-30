@@ -6,14 +6,7 @@
  * filters and tooltips), so they matter as much as the drawing.
  */
 import * as compat from "./compat.js";
-import {
-  colorDistance,
-  contrast,
-  isDark,
-  mixColor,
-  oklch,
-  shade,
-} from "./color.js";
+import { colorDistance, contrast, isDark, mixColor, shade } from "./color.js";
 import { boundary_edges, largest_component } from "./geometry.js";
 import {
   flowingLine,
@@ -32,14 +25,22 @@ import {
   military_role,
 } from "./military.js";
 import { naturalWonderLabelTiles } from "./natural_wonders.js";
-import { THEMES, claimedWater, empireColors, isAlly } from "./presentation.js";
+import {
+  THEMES,
+  claimedWater,
+  empireInk,
+  fadedLand,
+  isAlly,
+  labelInk,
+  viewColors,
+} from "./presentation.js";
 import {
   layoutReligionLegend,
   religionMarker,
   religionTerritories,
   territoryRegion,
 } from "./religion.js";
-import { drawnRoutes } from "./routes.js";
+import { drawnRoutes, type DrawnRoute } from "./routes.js";
 
 export type MapMode =
   "political" | "physical" | "army" | "culture" | "religion";
@@ -52,6 +53,8 @@ export interface ArmyStack {
 interface Options {
   mode: MapMode;
   interactive: boolean;
+  /** Only the ground, for wrapping around the globe; see drawSurface. */
+  surface?: { raised: boolean; pad: number; routes: DrawnRoute[] };
   /** Document title; synthetic worlds show it on the map as well. */
   title: string;
   synthetic: boolean;
@@ -117,7 +120,7 @@ export function drawMap(
   config: Record<string, any>,
   options: Options,
 ): { parts: string[]; width: number; height: number; colors: any } {
-  const { mode, interactive, armies } = options;
+  const { mode, interactive, armies, surface } = options;
   const theme = THEMES[config.theme];
   const { width: columns, height: rows, wrapX } = world.game;
   const physical = mode === "physical";
@@ -148,16 +151,7 @@ export function drawMap(
     id === null ? "Unowned land" : options.label(civs.get(id));
   const isState = (id: number) => civs.get(id)?.kind === "city-state";
 
-  const colors = empireColors(world, config);
-  if (mode === "army")
-    // Land steps back so that unit tokens lead.
-    for (const [id, color] of colors.land)
-      colors.land.set(
-        id,
-        "to" in theme.land
-          ? mixColor(color, theme.land.to, 0.38)
-          : mixColor(color, config.unownedColor, 0.25),
-      );
+  const colors = viewColors(world, config, mode);
   const landColor = (id: number | null) =>
     (id !== null && colors.land.get(id)) || config.unownedColor;
   const terrainColor = (type: string): string =>
@@ -198,29 +192,7 @@ export function drawMap(
     out: string[] = [];
   const passive = 'pointer-events="none"';
 
-  // ---- Text colors --------------------------------------------------------
-  function ink(background: string): { color: string; halo: string } {
-    const { dark, pale, text, halos } = theme;
-    if (measured)
-      return text === "pale"
-        ? { color: pale, halo: dark }
-        : { color: dark, halo: pale };
-    const color = text
-      ? theme[text]
-      : contrast(dark, background) >= contrast(pale, background) * 0.95
-        ? dark
-        : pale;
-    if (!halos) return { color, halo: "none" };
-    // A halo near the land color hides lines behind the text, not the land.
-    if (text === "pale") return { color, halo: dark };
-    return {
-      color,
-      halo:
-        color === dark
-          ? mixColor(background, pale, 0.35)
-          : mixColor(background, dark, 0.3),
-    };
-  }
+  const ink = (background: string) => labelInk(theme, background, measured);
 
   // ---- Sea ----------------------------------------------------------------
   function sea() {
@@ -228,8 +200,12 @@ export function drawMap(
       `<rect width="${f(sheet)}" height="${f(height)}" fill="${config.oceanColor}"/>`,
     );
     if (theme.paper) compass();
+    const after: string[] = [];
     if (physical) terrain(tiles.filter((t) => !isLand(t)));
     const coast = land.length ? paths.area(land) : "";
+    // Shows through land that the globe fades around a highlighted empire.
+    if (surface && !physical)
+      after.push(`<path d="${coast}" fill="${fadedLand(config)}"/>`);
     if (theme.shallows && !physical) {
       const { steps, width } = theme.shallows;
       steps.forEach((step, i) =>
@@ -258,7 +234,10 @@ export function drawMap(
             `<path ${passive} d="${coast}" fill="none" stroke="${color}" stroke-width="${f(width as number)}" stroke-linejoin="round"/>`,
           );
     const ice = tiles.filter(isIce);
-    if (!ice.length) return;
+    if (!ice.length) {
+      out.push(...after);
+      return;
+    }
     const floes = config.smoothBorders
       ? paths.blob(ice)
       : ice
@@ -274,10 +253,13 @@ export function drawMap(
           .join("");
     out.push(
       `<path class="ice" ${passive} d="${floes}" fill="${theme.ice.fill}" stroke="${theme.ice.edge}" stroke-width="1.6" stroke-linejoin="round"><title>Ice</title></path>`,
+      ...after,
     );
   }
   /** A rose and its rhumb lines, in the widest stretch of open sea. */
   function compass() {
+    // Copies beyond the seam and the poles are not places to put it.
+    const margin = surface?.pad ?? 0;
     const steps = new Map<string, number>();
     const at = new Map(tiles.map((t) => [place(t), t]));
     let edge = tiles.filter((t) => isLand(t) || isIce(t) || t.owner !== null);
@@ -300,7 +282,13 @@ export function drawMap(
           if (!t || steps.has(place(t))) continue;
           steps.set(place(t), step);
           next.push(t);
-          const room = Math.min(step, nx + 1, columns - nx, ny + 1, rows - ny);
+          const room = Math.min(
+            step,
+            nx + 1 - margin,
+            columns - margin - nx,
+            ny + 1 - margin,
+            rows - margin - ny,
+          );
           if (room > reach) [best, reach] = [t, room];
         }
       }
@@ -334,7 +322,7 @@ export function drawMap(
           rose += `<path d="M${point(angle, r * length)}L${point(angle + (side * Math.PI) / 4, r * 0.15)}L${f(x)},${f(y)}Z" fill="${side < 0 ? config.oceanColor : color}"/>`;
       }
     out.push(
-      `<g class="compass" ${passive}><path d="${rays}" stroke="${color}" stroke-opacity="0.13" stroke-width="0.7"/><g opacity="0.72" stroke="${color}" stroke-width="0.8"><circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 0.7)}" fill="none"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 0.64)}" fill="none" stroke-width="0.5"/>${rose}<text x="${f(x)}" y="${f(y - r * 1.08)}" text-anchor="middle" font-size="13" style="fill:${color};stroke:none">N</text></g></g>`,
+      `<g class="compass" ${passive}>${surface ? "" : `<path d="${rays}" stroke="${color}" stroke-opacity="0.13" stroke-width="0.7"/>`}<g opacity="0.72" stroke="${color}" stroke-width="0.8"><circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 0.7)}" fill="none"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 0.64)}" fill="none" stroke-width="0.5"/>${rose}<text x="${f(x)}" y="${f(y - r * 1.08)}" text-anchor="middle" font-size="13" style="fill:${color};stroke:none">N</text></g></g>`,
     );
   }
 
@@ -496,7 +484,7 @@ export function drawMap(
     for (const [, set] of group(land, (t) => String(t.owner))) {
       const { owner } = set[0],
         fill = landColor(owner);
-      if (owner === null || colorDistance(fill, config.oceanColor) > 0.07)
+      if (owner === null || colorDistance(fill, config.oceanColor) > 0.04)
         continue;
       out.push(
         `<path data-owner="${owner}" data-surface="outline" ${passive} d="${paths.area(set)}" fill="none" stroke="${shade(fill, isDark(fill) ? 0.2 : -0.25)}"/>`,
@@ -535,7 +523,7 @@ export function drawMap(
   function roads() {
     if (!config.showRoads) return;
     for (const [, set] of group(
-      drawnRoutes(world),
+      surface?.routes ?? drawnRoutes(world),
       (s) => `${s.pillaged}:${s.kind}`,
     )) {
       const { kind, pillaged } = set[0];
@@ -859,18 +847,15 @@ export function drawMap(
       }
       if (!best) continue;
       placed.push(best.box);
-      const { x, y, size } = best,
-        text = ink(landColor(id));
-      const own = colors.line.get(id)!,
-        [lightness] = oklch(own);
-      const color =
-        measured || !theme.names
-          ? text.color
-          : theme.names === "deep"
-            ? shade(own, Math.min(0, 0.36 - lightness), 0.85)
-            : shade(own, Math.max(0, 0.9 - lightness), 0.45);
+      const { x, y, size } = best;
+      const { color, halo } = empireInk(
+        theme,
+        landColor(id),
+        colors.line.get(id)!,
+        measured,
+      );
       out.push(
-        `<text class="country"${interactive ? ` data-owner="${id}"` : ""} x="${f(x + (spacing * size) / 2)}" y="${f(y)}" text-anchor="middle" font-size="${f(size)}" letter-spacing="${f(spacing * size)}" style="fill:${color};stroke:${text.halo};stroke-width:${f(size * 0.17)}px">${escapeXml(name)}</text>`,
+        `<text class="country"${interactive ? ` data-owner="${id}"` : ""} x="${f(x + (spacing * size) / 2)}" y="${f(y)}" text-anchor="middle" font-size="${f(size)}" letter-spacing="${f(spacing * size)}" style="fill:${color};stroke:${halo};stroke-width:${f(size * 0.17)}px">${escapeXml(name)}</text>`,
       );
     }
     occupied.push(...placed);
@@ -1048,6 +1033,10 @@ export function drawMap(
       `<radialGradient id="${prefix}-age" cx="50%" cy="50%" r="72%"><stop offset="0.55" stop-color="${edge}" stop-opacity="0"/><stop offset="1" stop-color="${edge}" stop-opacity="0.42"/></radialGradient>`,
     );
     const size = `width="${f(sheet)}" height="${f(height)}"`;
+    if (surface) {
+      out.push(`<rect ${size} fill="url(#${prefix}-paper)"/>`);
+      return;
+    }
     // Alternating scale bars, cut to a whole number on each side.
     const bars = (length: number) => 2 * Math.round(length / 56);
     const across = bars(sheet),
@@ -1255,20 +1244,22 @@ export function drawMap(
     territories();
   }
   hexGrid();
-  lowRelief();
+  if (!surface?.raised) lowRelief();
   ribbons();
   borders();
   rivers();
   roads();
-  mountains();
-  reserveMarkers();
-  empireNames();
-  wonders();
-  cityMarks();
-  armyTokens();
-  cityLabels();
+  if (!surface?.raised) mountains();
+  if (!surface) {
+    reserveMarkers();
+    empireNames();
+    wonders();
+    cityMarks();
+    armyTokens();
+    cityLabels();
+  }
   paper();
-  heading();
+  if (!surface) heading();
   if (theme.lights)
     defs.push(
       `<radialGradient id="${prefix}-lights"><stop offset="0" stop-color="${theme.lights}" stop-opacity="0.75"/><stop offset="0.4" stop-color="${theme.lights}" stop-opacity="0.22"/><stop offset="1" stop-color="${theme.lights}" stop-opacity="0"/></radialGradient>`,
@@ -1284,5 +1275,105 @@ export function drawMap(
       `<defs>${defs.join("")}</defs>`,
       ...out,
     ],
+  };
+}
+
+/** Hexes drawn past every edge, so that lines and washes cross the seam. */
+const PAD = 4;
+export interface SurfaceDrawing {
+  /** The drawing with extra CSS, to hide layers or fade land. */
+  svg(css: string): string;
+  /** Size in SVG units; the aspect ratio is what matters. */
+  width: number;
+  height: number;
+}
+/**
+ * The map without its labels, markers and margins, cropped to exactly one turn
+ * of the globe. `columns` counts the hexes around the equator, which includes
+ * open sea when the map does not wrap.
+ */
+export function drawSurface(
+  world: World,
+  config: Record<string, any>,
+  options: {
+    mode: MapMode;
+    columns: number;
+    raised: boolean;
+    terrainColors: Record<string, string>;
+  },
+): SurfaceDrawing {
+  const { columns, mode, raised } = options;
+  const { width, height: rows } = world.game;
+  const known = new Map(world.tiles.map((t) => [`${t.x},${t.y}`, t]));
+  const sea = {
+    landWater: "water",
+    owner: null,
+    terrain: "TERRAIN_OCEAN",
+    elevation: "flat",
+    feature: null,
+  };
+  const tiles: Tile[] = [];
+  for (let y = -PAD; y < rows + PAD; y++)
+    for (let x = -PAD; x < columns + PAD; x++) {
+      const from = (x + columns) % columns;
+      // Ice runs on under the polar caps.
+      const tile =
+        y < 0 || y >= rows
+          ? { ...sea, feature: "FEATURE_ICE" }
+          : from < width
+            ? known.get(`${from},${y}`)!
+            : sea;
+      tiles.push({ ...tile, x: x + PAD, y: y + PAD });
+    }
+  const [dx, dy] = [2 * PAD, 3 * PAD];
+  const map = drawMap(
+    {
+      ...world,
+      game: {
+        ...world.game,
+        width: columns + 2 * PAD,
+        height: rows + 2 * PAD,
+        wrapX: false,
+      },
+      tiles,
+      cities: world.cities.map((c) => ({ ...c, x: c.x + PAD, y: c.y + PAD })),
+    },
+    { ...config, showHexGrid: true, showRoads: true, showRivers: true },
+    {
+      mode,
+      interactive: false,
+      title: "",
+      synthetic: false,
+      armies: [],
+      terrainColors: options.terrainColors,
+      label: () => "",
+      surface: {
+        raised,
+        pad: PAD,
+        // Thinned on the real map, where clusters may span the seam.
+        routes: drawnRoutes(world).map((route) => ({
+          ...route,
+          start: [route.start[0] + dx, route.start[1] + dy],
+          end: [route.end[0] + dx, route.end[1] + dy],
+        })),
+      },
+    },
+  );
+  const crop = {
+    x: ((dx + 1) * HEX) / 2 + MARGIN,
+    y: MARGIN + HEADER + (dy * RADIUS) / 2,
+    width: columns * HEX,
+    height: ((3 * rows + 1) * RADIUS) / 2,
+  };
+  const legend =
+    mode === "religion"
+      ? layoutReligionLegend(world, map.width - 2 * MARGIN).height + 20
+      : 0;
+  const box = [crop.x, crop.y + legend, crop.width, crop.height].map(f);
+  return {
+    width: crop.width,
+    height: crop.height,
+    svg: (css) =>
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${box[2]}" height="${box[3]}" viewBox="${box.join(" ")}">${map.parts.join("")}<style>${css}</style></svg>`,
   };
 }

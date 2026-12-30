@@ -6,9 +6,15 @@
  * is half a hex width across or a quarter hex height up.
  */
 import * as compat from "./compat.js";
+import { drawSurface, type SurfaceDrawing } from "./cartography.js";
 import { mixColor } from "./color.js";
 import { DEFAULT_STYLE, type Style, type Tile, type World } from "./index.js";
-import { THEMES, claimedWater, empireColors } from "./presentation.js";
+import {
+  THEMES,
+  claimedWater,
+  empireColors,
+  viewColors,
+} from "./presentation.js";
 import { religionColor, territoryReligion } from "./religion.js";
 import { TERRAIN_COLORS } from "./render.js";
 
@@ -147,12 +153,37 @@ export function globeGrid(game: World["game"], evenness = 0): GlobeGrid {
 export const civilizationColors = (world: World, style: Style) =>
   empireColors(world, { ...DEFAULT_STYLE, ...style });
 
+/** Where a lattice point falls on the wrapped drawing, from its lower left. */
+export const drawingPoint = (
+  grid: GlobeGrid,
+  lx: number,
+  ly: number,
+): Point => [lx / (2 * grid.columns), (ly + 2) / (3 * grid.height + 1)];
+/** The map's drawing for one turn of the globe; see drawSurface. */
+export function globeDrawing(
+  world: World,
+  grid: GlobeGrid,
+  style: Style,
+  mode: GlobeMode,
+): SurfaceDrawing | null {
+  const config = { ...DEFAULT_STYLE, ...style };
+  const how = THEMES[config.theme].globeDrawing;
+  return how
+    ? drawSurface(world, config, {
+        mode,
+        columns: grid.columns,
+        raised: how === "raised",
+        terrainColors: compat.unwrap(TERRAIN_COLORS),
+      })
+    : null;
+}
+
 export type GlobeMode = "political" | "physical" | "army" | "religion";
 
 /** Surface color of each tile, following the flat map's rules for the mode. */
 export function tilePainter(world: World, style: Style, mode: GlobeMode) {
   const config = { ...DEFAULT_STYLE, ...style };
-  const colors = empireColors(world, config);
+  const colors = viewColors(world, config, mode);
   const ice = THEMES[config.theme].globeIce;
   const terrain: Record<string, string> = {
     ...compat.unwrap(TERRAIN_COLORS),
