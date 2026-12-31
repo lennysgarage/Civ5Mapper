@@ -5,12 +5,25 @@ import {
   armyGroups,
   empireLabel,
   militarySummary,
+  modeProblem,
   religionAvailability,
   religionName,
   territoryReligion,
   type Tile,
   type World,
 } from "../../../core/src/index.js";
+import {
+  CULTURE_HATCH,
+  CULTURE_NEUTRAL,
+  CULTURE_UNKNOWN,
+  cultureColor,
+  cultureExportMaximum,
+  cultureExports,
+  culturePair,
+  cultureRanking,
+  cultureSources,
+  cultureTerritory,
+} from "../../../core/src/culture_present.js";
 import {
   cityReligionName,
   religionSummary,
@@ -56,6 +69,12 @@ function terrainText(tile: Tile) {
     parts.push(readable(tile.feature).toLowerCase());
   return parts.join(", ");
 }
+
+/** A fill of the tourism view as a CSS background. */
+const swatchFill = (fill: string) =>
+  fill === CULTURE_UNKNOWN
+    ? `repeating-linear-gradient(135deg, ${CULTURE_HATCH.ground} 0 3px, ${CULTURE_HATCH.line} 3px 5px)`
+    : fill;
 
 export class Globe {
   private view: GlobeView;
@@ -122,6 +141,9 @@ export class Globe {
       this.unavailable.physical = "Terrain needs matching game metadata.";
     const faith = religionAvailability(world);
     if (faith) this.unavailable.religion = faith;
+    if (modeProblem(world, "culture"))
+      this.unavailable.culture =
+        "Tourism needs a save with readable tourism data. Replays do not record it.";
     if (this.unavailable[this.mode]) this.mode = "political";
     this.view.start();
     this.view.show(world, style, this.mode, reset, surface);
@@ -189,7 +211,53 @@ export class Globe {
     }
   }
 
+  /** What the tourism colors mean, between the view buttons and the list. */
+  private scale() {
+    const scale = el("globe-scale");
+    scale.hidden = this.mode !== "culture";
+    if (scale.hidden) return;
+    const world = this.world!,
+      source = this.view.getSource();
+    const ramp = element("div", undefined, "ramp");
+    ramp.style.background = `linear-gradient(to right, ${cultureColor(0)}, ${cultureColor(200)})`;
+    const ticks = element("div", undefined, "ticks");
+    ticks.append(
+      ...(source === null
+        ? [0, cultureExportMaximum(world)]
+        : ["0%", "100%", "200% or more"]
+      ).map((text) => element("span", text)),
+    );
+    const key = (fill: string, text: string) => {
+      const item = element("span", undefined, "key");
+      const swatch = element("span", undefined, "swatch");
+      swatch.style.background = swatchFill(fill);
+      item.append(swatch, text);
+      return item;
+    };
+    const notes = element("div", undefined, "keys");
+    notes.append(key(CULTURE_NEUTRAL, "City-states and unclaimed land"));
+    const owners = [...new Set(world.tiles.map((tile) => tile.owner))];
+    if (
+      owners.some(
+        (id) => cultureTerritory(world, source, id).fill === CULTURE_UNKNOWN,
+      )
+    )
+      notes.append(key(CULTURE_UNKNOWN, "Unknown"));
+    scale.replaceChildren(
+      element(
+        "p",
+        source === null
+          ? "Total tourism each empire has exported"
+          : "Tourism received, as a share of each empire’s lifetime culture",
+      ),
+      ramp,
+      ticks,
+      notes,
+    );
+  }
+
   private roster() {
+    this.scale();
     const world = this.world!;
     const list = el("globe-roster");
     const focus = this.view.getFocus();
@@ -214,6 +282,8 @@ export class Globe {
         this.view.setFocus(on ? null : target);
         if (!on) go();
         this.roster();
+        // The numbers in it depend on the picked empire.
+        if (this.mode === "culture" && this.selected) this.card(this.selected);
         // Rebuilding the list drops keyboard focus from the pressed row.
         const rows = [...list.querySelectorAll(".roster-row")];
         (
@@ -248,6 +318,39 @@ export class Globe {
       list.scrollTop = scroll;
       return;
     }
+    const seatOf = (id: number) => {
+      const own = world.cities.filter((c) => c.owner === id);
+      return own.find((c) => c.capital === true) ?? own[0];
+    };
+    if (this.mode === "culture") {
+      const source = this.view.getSource(),
+        sources = cultureSources(world);
+      group(
+        source === null
+          ? "Tourism exported"
+          : `Influence from ${this.name(source)}`,
+        cultureRanking(world).map(({ id, total }) => {
+          const button = row(
+            { kind: "civ", id },
+            swatchFill(cultureTerritory(world, source, id).fill),
+            this.name(id),
+            source === null
+              ? String(total ?? "Unknown")
+              : id === source
+                ? "Source"
+                : this.influence(source, id),
+            () => {
+              const seat = seatOf(id);
+              if (seat) this.view.flyToTile(seat.x, seat.y, false);
+            },
+          );
+          button.disabled = !sources.includes(id);
+          return button;
+        }),
+      );
+      list.scrollTop = scroll;
+      return;
+    }
     const cities = new Map<number, any[]>();
     for (const city of world.cities) {
       if (!cities.has(city.owner)) cities.set(city.owner, []);
@@ -269,7 +372,7 @@ export class Globe {
     const rows = (test: (civ: any) => boolean) =>
       civs.filter(test).map((civ) => {
         const own = cities.get(civ.id)!;
-        const seat = own.find((c) => c.capital === true) ?? own[0];
+        const seat = seatOf(civ.id);
         const ally =
           civ.kind === "city-state" && civ.allianceKnown && civ.ally != null;
         return row(
@@ -316,6 +419,49 @@ export class Globe {
     );
   }
 
+  private influence(source: number, target: number) {
+    const { percent } = culturePair(this.world!, source, target);
+    return percent === null ? "Unknown" : `${percent}%`;
+  }
+  /** Only living major empires send and receive tourism. */
+  private countsForTourism(owner: number | null): owner is number {
+    return cultureTerritory(this.world!, null, owner).fill !== CULTURE_NEUTRAL;
+  }
+  private tourismTip(owner: number | null) {
+    if (!this.countsForTourism(owner)) return [];
+    const source = this.view.getSource();
+    return [
+      source === null || source === owner
+        ? `Tourism exported: ${cultureExports(this.world!, owner).total ?? "Unknown"}`
+        : `Influence from ${this.name(source)}: ${this.influence(source, owner)}`,
+    ];
+  }
+  /** Card rows: the owner's total, or what it receives from the picked empire. */
+  private tourismRows(owner: number): [string, string][] {
+    const world = this.world!,
+      source = this.view.getSource();
+    if (source === null || source === owner) {
+      const { total, knownTargets, targets } = cultureExports(world, owner);
+      return [
+        [
+          "Tourism exported",
+          total === null
+            ? `Unknown (${knownTargets} of ${targets} totals known)`
+            : String(total),
+        ],
+      ];
+    }
+    const pair = culturePair(world, source, owner);
+    const rows: [string, string][] = [
+      ["Influence", this.influence(source, owner)],
+      ["Tourism received", String(pair.influence ?? "Unknown")],
+      ["Lifetime culture", String(pair.lifetime ?? "Unknown")],
+    ];
+    // Needs contact between the two, which CivMapper cannot read from saves.
+    if (pair.level) rows.push(["Level", pair.level]);
+    return rows;
+  }
+
   private title(tile: Tile) {
     const city = this.world!.cities.find(
       (c) => c.x === tile.x && c.y === tile.y,
@@ -331,6 +477,9 @@ export class Globe {
     tip.replaceChildren(
       element("strong", this.title(tile)),
       ...(tile.owner !== null ? [element("span", this.name(tile.owner))] : []),
+      ...(this.mode === "culture" ? this.tourismTip(tile.owner) : []).map(
+        (line) => element("span", line),
+      ),
       ...(units ?? []).map((s) =>
         element(
           "span",
@@ -356,6 +505,16 @@ export class Globe {
     const rows: [string, string][] = [];
     if (tile.owner !== null) rows.push(["Territory", this.name(tile.owner)]);
     else rows.push(["Territory", "Unclaimed"]);
+    /** Another empire's influence gets a list of its own, under its name. */
+    let received: [string, string][] = [];
+    const source = this.view.getSource();
+    if (this.mode === "culture" && tile.owner !== null) {
+      if (!this.countsForTourism(tile.owner))
+        rows.push(["Tourism", "Not a tourism target"]);
+      else if (source === null || source === tile.owner)
+        rows.push(...this.tourismRows(tile.owner));
+      else received = this.tourismRows(tile.owner);
+    }
     if (city) {
       if (city.capital === true) rows.push(["Status", "Capital"]);
       if (city.population != null)
@@ -377,13 +536,21 @@ export class Globe {
       ]);
     if (tile.riverEdges?.length) rows.push(["River", "On this hex"]);
     rows.push(["Position", `${tile.x}, ${tile.y}`]);
-    const list = element("dl");
-    for (const [term, value] of rows)
-      list.append(element("dt", term), element("dd", value));
+    const table = (rows: [string, string][]) => {
+      const list = element("dl");
+      for (const [term, value] of rows)
+        list.append(element("dt", term), element("dd", value));
+      return list;
+    };
     const close = element("button", "×", "card-close");
     close.setAttribute("aria-label", "Close details");
     close.onclick = () => this.view.select(null);
-    card.replaceChildren(close, element("h2", this.title(tile)), list);
+    card.replaceChildren(close, element("h2", this.title(tile)), table(rows));
+    if (received.length)
+      card.append(
+        element("h3", `Influence from ${this.name(source)}`),
+        table(received),
+      );
     if (this.mode === "army")
       for (const { owner, units } of this.stacks.get(`${tile.x},${tile.y}`) ??
         []) {

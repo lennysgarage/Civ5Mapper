@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { colorDistance } from "../dist/core/src/color.js";
+import { CULTURE_HATCH, cultureCss } from "../dist/core/src/culture_present.js";
 import {
   drawingPoint,
   globeDrawing,
@@ -67,6 +68,45 @@ test("every tile of the drawing lands where the globe has that tile", () => {
         );
       }
     }
+});
+test("the drawing takes tourism colors, and hatches what is unknown", () => {
+  const w = world();
+  w.culture = {
+    turn: 0,
+    players: [
+      { playerId: 0, lifetimeCulture: 100, accumulatedInfluence: { 1: 23 } },
+      { playerId: 1, lifetimeCulture: 200, accumulatedInfluence: { 0: 90 } },
+    ].map((player) => ({ ...player, alive: true })),
+  };
+  const land = w.tiles.filter((t) => t.landWater === "land");
+  const check = (name, style, source, unknown) => {
+    const bare = { ...style, smoothBorders: false };
+    const css = PLAIN + cultureCss(w, source);
+    const { grid, at } = draw(w, bare, "culture", css);
+    const paint = tilePainter(w, bare, "culture", source);
+    const tones = new Set();
+    for (const tile of land) {
+      const [x, y] = grid.center(tile.x, tile.y);
+      if (tile.owner === unknown) {
+        for (const [dx, dy] of [-0.5, -0.25, 0, 0.25, 0.5].flatMap((dx) =>
+          [-0.5, 0, 0.5].map((dy) => [dx, dy]),
+        ))
+          for (const tone of Object.values(CULTURE_HATCH))
+            if (colorDistance(at(x + dx, y + dy), tone) < 0.05) tones.add(tone);
+        continue;
+      }
+      const seen = at(x, y);
+      assert.ok(
+        colorDistance(seen, paint(tile)) < 0.03,
+        `${name} from ${source} ${tile.x},${tile.y}: ${seen}, not ${paint(tile)}`,
+      );
+    }
+    assert.equal(tones.size, unknown === undefined ? 0 : 2);
+  };
+  for (const [name, style] of drawn)
+    for (const source of [null, 0, 1]) check(name, style, source);
+  w.culture.players[1].accumulatedInfluence = {};
+  for (const [name, style] of drawn) check(name, style, null, 1);
 });
 test("the drawing meets itself at the seam, even through land and borders", () => {
   const w = world();

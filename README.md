@@ -56,9 +56,9 @@ Open the local URL printed by Vite. Choose or drop a `.Civ5Save` or normalized
 world JSON, or click **Load example** on the welcome screen. The example
 is fetched and opened only when requested; the app starts with an empty map.
 
-Worlds open on the **Globe**, which shows empires, terrain, armies and majority
-religion, follows the selected style, and plays loaded replays. Drag to turn it,
-scroll or pinch to zoom, and pick an empire to spotlight it.
+Worlds open on the **Globe**, which shows empires, terrain, armies, majority
+religion and tourism, follows the selected style, and plays loaded replays. Drag
+to turn it, scroll or pinch to zoom, and pick an empire to spotlight it.
 [Globe details](docs/globe.md).
 
 Switch to **Map** in the header, or open the app at `#map`, for the flat map.
@@ -201,7 +201,7 @@ See [NOTICE](NOTICE) for format attribution and [third-party licenses](third_par
 
 ### Tourism influence
 
-Select **Tourism influence** to see each empire’s own territory shaded by total accumulated tourism exported on a shared scale. Click an empire for its outgoing influence and ranked totals; clear selection to return to the overview. The CLI supports `--mode culture` for the overview and optional `--perspective <player-id>` for SVG, PNG and HTML current-state output. Selected-source shading shows recorded tourism divided by target lifetime culture; unknown data is hatched. [Supported layouts, availability and normalized data](docs/cultural-view.md).
+Select **Tourism influence** to see each empire’s own territory shaded by total accumulated tourism exported on a shared scale. Click an empire for its outgoing influence and ranked totals; clear selection to return to the overview. The globe has the same view under **Tourism**. The CLI supports `--mode culture` for the overview and optional `--perspective <player-id>` for SVG, PNG and HTML current-state output. Selected-source shading shows recorded tourism divided by target lifetime culture; unknown data is hatched. [Supported layouts, availability and normalized data](docs/cultural-view.md).
 
 Religion maps are available in the browser's View selector and in the CLI:
 

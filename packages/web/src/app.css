@@ -345,7 +345,7 @@ summary:focus-visible {
   position: absolute;
   top: 16px;
   left: 16px;
-  width: 296px;
+  width: 328px;
   max-height: calc(100% - 32px);
   display: flex;
   flex-direction: column;
@@ -371,11 +371,53 @@ summary:focus-visible {
 }
 #globe-modes button {
   flex: auto;
-  padding: 7px 4px;
-  font-size: 14px;
+  padding: 7px 2px;
+  font-size: 13px;
 }
 #globe-modes {
   display: flex;
+}
+#globe-scale {
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.4;
+}
+#globe-scale p {
+  margin: 0 0 6px;
+}
+#globe-scale .ramp {
+  height: 10px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+#globe-scale .ticks {
+  display: flex;
+  font-variant-numeric: tabular-nums;
+}
+#globe-scale .ticks span {
+  flex: 1;
+  text-align: center;
+}
+#globe-scale .ticks span:first-child {
+  text-align: left;
+}
+#globe-scale .ticks span:last-child {
+  text-align: right;
+}
+#globe-scale .keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 4px;
+}
+#globe-scale .key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#globe-scale .key .swatch {
+  width: 12px;
+  height: 14px;
 }
 #globe-find {
   font: inherit;
@@ -446,6 +488,9 @@ summary:focus-visible {
   gap: 5px 14px;
   margin: 10px 0 0;
 }
+#globe-card h3 + dl {
+  margin-top: 0;
+}
 #globe-card dt {
   color: var(--soft);
 }
@@ -514,7 +559,7 @@ summary:focus-visible {
   position: absolute;
   bottom: 72px;
   right: 16px;
-  max-width: min(520px, calc(100% - 344px));
+  max-width: min(520px, calc(100% - 376px));
   padding: 8px 14px;
   line-height: 1.4;
 }
@@ -546,7 +591,9 @@ summary:focus-visible {
     border-radius: 12px 12px 0 0;
     border-width: 1px 0 0;
   }
-  #globe-title {
+  #globe-title,
+  #globe-scale p,
+  #globe-scale .keys {
     display: none;
   }
   #globe-tools {

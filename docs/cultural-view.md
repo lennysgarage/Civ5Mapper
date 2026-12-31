@@ -11,7 +11,7 @@ civmapper render-save game.Civ5Save --mode culture --perspective 0 -o influence.
 civmapper render world.json --mode culture --perspective 0 -o influence.html
 ```
 
-The browser defaults to **Overview: total tourism exported** and lists all living major empires’ totals in a ranked sidebar. Click an empire (or choose it in either selector) to show its outgoing influence over every other empire, with ranked accumulated totals and percentages. Clearing selection returns to the overview. Targets remain visible instead of being dimmed. Switching views and exports preserve the selection.
+The browser defaults to **Overview: total tourism exported** and lists all living major empires’ totals in a ranked sidebar. Click an empire (or choose it in either selector) to show its outgoing influence over every other empire, with ranked accumulated totals and percentages. Clearing selection returns to the overview. Targets remain visible instead of being dimmed. Switching views and exports preserve the selection. The [globe](globe.md#tourism) has the same view for the current save.
 
 Every pair needed for an export sum must be known. Missing pairs or source records are hatched rather than treated as zero or summed partially. Known zero uses the light end of the scale. The legend shows numeric totals and the maximum used; incomplete empires do not set that maximum. No lifetime culture denominator is required for the overview.
 

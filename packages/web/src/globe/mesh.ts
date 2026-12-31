@@ -42,6 +42,8 @@ export interface GlobeColors {
   leaf: string;
   /** Land borders keep the empire color instead of darkening it. */
   bright?: boolean;
+  /** Land borders without empire colors, where the land shows a measurement. */
+  landBorder?(id: number): string;
 }
 
 export function surface(
@@ -595,9 +597,11 @@ export function buildGlobe(
       if (edges.some(Boolean)) {
         const owner = colors.owner(tile.owner);
         const line =
-          isLand(tile) && !colors.bright
-            ? mixColor(owner, colors.border, 0.35)
-            : owner;
+          isLand(tile) && colors.landBorder
+            ? colors.landBorder(tile.owner)
+            : isLand(tile) && !colors.bright
+              ? mixColor(owner, colors.border, 0.35)
+              : owner;
         local([cx, cy]).strip(
           borders,
           edges,

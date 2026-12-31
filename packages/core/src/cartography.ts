@@ -34,6 +34,7 @@ import {
   labelInk,
   viewColors,
 } from "./presentation.js";
+import { CULTURE_PATTERN } from "./culture_present.js";
 import {
   layoutReligionLegend,
   religionMarker,
@@ -368,6 +369,8 @@ export function drawMap(
       out.push(religionTerritories(world, paths.area));
       return;
     }
+    // The globe colors this view with cultureCss, which refers to it.
+    if (mode === "culture" && surface) defs.push(CULTURE_PATTERN);
     for (const [, set] of [...group(land, (t) => String(t.owner))].sort(
       ([, [a]], [, [b]]) => (a.owner ?? -1) - (b.owner ?? -1),
     )) {

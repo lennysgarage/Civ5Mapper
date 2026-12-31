@@ -1,5 +1,7 @@
 "use strict";
 import {
+  SOURCE_OUTLINE,
+  cultureRanking,
   cultureSources,
   culturePair,
   cultureTerritory,
@@ -264,17 +266,12 @@ export function mountViewer(root: Document = document) {
           "Showing",
           "Total accumulated tourism exported by each empire",
         ]);
-        const ranked = world.civilizations
-          .filter(
-            (c) =>
-              c.kind === "major" &&
-              world.culture?.players.some(
-                (p) => p.playerId === c.id && p.alive,
-              ),
-          )
-          .map((c) => ({ id: c.id, total: cultureExports(world, c.id).total }))
-          .sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || a.id - b.id);
-        rows.push(...ranked.map((c) => [label(c.id), c.total ?? "Unknown"]));
+        rows.push(
+          ...cultureRanking(world).map((c) => [
+            label(c.id),
+            c.total ?? "Unknown",
+          ]),
+        );
       }
       showDetails("Map details", rows);
     }
@@ -701,11 +698,7 @@ export function mountViewer(root: Document = document) {
       node.setAttribute("fill", territory.fill);
       const isSource = perspective !== null && owner === perspective;
       node.dataset.tourismRole = isSource ? "source" : "target";
-      for (const [attribute, value] of Object.entries({
-        stroke: "#252525",
-        "stroke-width": "2.5",
-        "stroke-dasharray": "6 3",
-      })) {
+      for (const [attribute, value] of Object.entries(SOURCE_OUTLINE)) {
         if (isSource) node.setAttribute(attribute, value);
         else node.removeAttribute(attribute);
       }

@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import {
+  CULTURE_HATCH,
+  CULTURE_NEUTRAL,
+  CULTURE_UNKNOWN,
+  cultureColor,
+} from "../dist/core/src/culture_present.js";
 import { renderSvg } from "../dist/core/src/index.js";
 import { STYLES } from "../dist/core/src/styles.js";
 import {
@@ -13,6 +19,18 @@ import {
 } from "../dist/core/src/globe.js";
 const world = () =>
   JSON.parse(fs.readFileSync("examples/synthetic-world.json"));
+/** Empires 0 and 1 have influence over each other; 2 is a city-state. */
+function tourismWorld() {
+  const w = world();
+  w.culture = {
+    turn: 0,
+    players: [
+      { playerId: 0, lifetimeCulture: 100, accumulatedInfluence: { 1: 23 } },
+      { playerId: 1, lifetimeCulture: 200, accumulatedInfluence: { 0: 90 } },
+    ].map((player) => ({ ...player, alive: true })),
+  };
+  return w;
+}
 const game = { width: 58, height: 52, wrapX: true, wrapY: false };
 const near = (a, b, within = 1e-9) =>
   assert.ok(Math.abs(a - b) <= within, `${a} is not within ${within} of ${b}`);
@@ -136,6 +154,50 @@ test("territory colors match the flat map in every style", () => {
     }
   }
   assert.equal(JSON.stringify(w), before);
+});
+test("tourism colors match the flat map in every style, from any source", () => {
+  const w = tourismWorld();
+  // The map leaves alliances out of this view, and so must the globe.
+  const state = w.civilizations.find((c) => c.kind === "city-state");
+  Object.assign(state, { ally: 0, allianceKnown: true });
+  const land = w.tiles.filter((t) => t.landWater === "land");
+  land.find((t) => t.owner === 0).owner = null;
+  for (const style of Object.values(STYLES))
+    for (const source of [null, 0, 1]) {
+      const svg = renderSvg(w, style, { mode: "culture", perspective: source });
+      const paint = tilePainter(w, style, "culture", source);
+      const fills = new Map(
+        [
+          ...svg.matchAll(
+            /<path [^>]*data-owner="(\w+)" data-surface="land"[^>]* fill="([^"]+)"/g,
+          ),
+        ].map(([, owner, fill]) => [owner, fill]),
+      );
+      assert.deepEqual([...fills.keys()].sort(), ["0", "1", "2", "unowned"]);
+      for (const tile of land)
+        assert.equal(paint(tile), fills.get(String(tile.owner ?? "unowned")));
+      assert.equal(fills.get("2"), CULTURE_NEUTRAL);
+      // 0 and 1 swap roles: a share of lifetime culture, or the source itself.
+      if (source === 0) assert.equal(fills.get("1"), cultureColor(11));
+      if (source === 1) assert.equal(fills.get("0"), cultureColor(90));
+      if (source === null) assert.equal(fills.get("1"), cultureColor(200));
+    }
+});
+test("land with unknown tourism is striped across tiles, never shown as zero", () => {
+  const w = tourismWorld();
+  w.culture.players[1].accumulatedInfluence = {};
+  const svg = renderSvg(w, {}, { mode: "culture" });
+  assert.ok(svg.includes(`fill="${CULTURE_UNKNOWN}"`));
+  const paint = tilePainter(w, STYLES.wall, "culture");
+  const seen = new Set(
+    w.tiles
+      .filter((t) => t.landWater === "land" && t.owner === 1)
+      .map((t) => paint(t)),
+  );
+  assert.deepEqual(
+    [...seen].sort(),
+    [CULTURE_HATCH.line, CULTURE_HATCH.ground].sort(),
+  );
 });
 test("water is painted by claim, and ice overrides every mode", () => {
   const w = world(),
