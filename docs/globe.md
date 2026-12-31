@@ -21,15 +21,36 @@ The globe holds still until you move it. **Spin** turns it slowly, also while yo
 drag, zoom or fly to places; press it again to stop.
 
 Zooming in leans the camera toward the horizon. The side panel switches between
-Empires, Terrain, Armies and Religion, finds cities, and spotlights an empire
-with its allied city-states, or a majority religion. **Layers** hides names,
+Empires, Terrain, Armies, Religion and [Tourism](#tourism), finds cities, and
+spotlights an empire with its allied city-states, or a majority religion. **Layers** hides names,
 cities, wonders, borders, roads, rivers and the sea grid. **Export PNG** saves the
 current view, centered and without the panels, at up to twice the screen size.
 
 **Game databases and replay tools** is on the welcome screen. Once a world is open
 it moves out of the way: switch to the map to use it again. Replays play on
 either view with the same controls. JSON and GIF downloads, SVG export, player
-group filters, tourism and follower-share heatmaps are only on the map.
+group filters and follower-share heatmaps are only on the map.
+
+## Tourism
+
+**Tourism** has the colors and numbers of the map's
+[Tourism influence view](cultural-view.md). It opens on the overview, where each
+empire's land is shaded by all the tourism it has exported. Pick an empire in the
+panel to see its influence over the others instead, as a share of each one's
+lifetime culture; press it again to go back. A picked empire is the source of what
+is shown, so the others keep their colors rather than fade. Clicking a hex shows
+the numbers for its owner.
+
+![Tourism on the globe: the overview, and the influence of one empire over the others](images/globe-tourism.png)
+
+Only living major empires with recorded influence can be picked. A city-state or
+religion picked in another view is let go when Tourism opens, and a picked empire
+stays picked in both directions. The button is grayed out when a world has no
+tourism data, which includes every replay frame.
+
+Land with unknown totals is hatched where the ground carries the map's drawing.
+Wall map and Midnight color whole tiles, so there it is striped from tile to tile.
+They also outline the source with a solid line instead of dashes.
 
 ## Ground
 
@@ -72,6 +93,8 @@ edges, so those edges never appear adjacent.
 - `drawSurface` in `packages/core/src/cartography.ts`: the map without labels,
   cropped to one turn of the globe. `tests-ts/globe-drawing.test.mjs` checks that
   every tile lands in place and that the ends meet.
+- `cultureCss` in `packages/core/src/culture_present.ts`: the tourism colors for
+  that drawing. Picking another empire only swaps this CSS.
 - `packages/web/src/globe/drape.ts`: that drawing as a texture, with the sharp
   patch for the current view.
 - `packages/web/src/globe/mesh.ts`: tiles, relief, cities, borders and routes as

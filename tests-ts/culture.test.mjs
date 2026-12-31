@@ -19,6 +19,7 @@ import {
   cultureExportMaximum,
   cultureExportColor,
   cultureEmpireColor,
+  cultureRanking,
 } from "../dist/core/src/culture_present.js";
 import { readCultureRecord, extractCulture } from "../dist/core/src/culture.js";
 import { renderHtml } from "../dist/core/src/html.js";
@@ -101,6 +102,20 @@ test("culture snapshot validation and source selection exclude inactive and miss
   w.culture.turn = 0;
   w.culture.players[0].accumulatedInfluence[2] = 3;
   assert.throws(() => validateWorld(w), /influence/);
+});
+test("empires rank by tourism exported, with unknown totals last", () => {
+  const w = world();
+  assert.deepEqual(cultureRanking(w), [
+    { id: 1, total: 400 },
+    { id: 0, total: 23 },
+  ]);
+  delete w.culture.players[1].accumulatedInfluence[0];
+  assert.deepEqual(cultureRanking(w), [
+    { id: 0, total: 23 },
+    { id: 1, total: null },
+  ]);
+  w.culture.players[1].alive = false;
+  assert.deepEqual(cultureRanking(w), [{ id: 0, total: 23 }]);
 });
 test("shared culture SVG has target colors, distinct source and city-state neutral, and capped legend", () => {
   const w = world();

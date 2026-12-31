@@ -8,6 +8,12 @@
 import * as compat from "./compat.js";
 import { drawSurface, type SurfaceDrawing } from "./cartography.js";
 import { mixColor } from "./color.js";
+import {
+  CULTURE_HATCH,
+  CULTURE_NEUTRAL,
+  CULTURE_UNKNOWN,
+  cultureTerritory,
+} from "./culture_present.js";
 import { DEFAULT_STYLE, type Style, type Tile, type World } from "./index.js";
 import {
   THEMES,
@@ -153,20 +159,34 @@ export function globeGrid(game: World["game"], evenness = 0): GlobeGrid {
 export const civilizationColors = (world: World, style: Style) =>
   empireColors(world, { ...DEFAULT_STYLE, ...style });
 
+/** A style's settings for one view of the globe, as the flat map has them. */
+export const viewConfig = (
+  style: Style,
+  mode: GlobeMode,
+): Record<string, any> => ({
+  ...DEFAULT_STYLE,
+  ...style,
+  // Tourism has no use for alliances, and stripes would alter its colors.
+  ...(mode === "culture" && { shadeAlliedCityStates: false }),
+});
+
 /** Where a lattice point falls on the wrapped drawing, from its lower left. */
 export const drawingPoint = (
   grid: GlobeGrid,
   lx: number,
   ly: number,
 ): Point => [lx / (2 * grid.columns), (ly + 2) / (3 * grid.height + 1)];
-/** The map's drawing for one turn of the globe; see drawSurface. */
+/**
+ * The map's drawing for one turn of the globe; see drawSurface. Tourism colors
+ * depend on the chosen empire, so they are left to cultureCss.
+ */
 export function globeDrawing(
   world: World,
   grid: GlobeGrid,
   style: Style,
   mode: GlobeMode,
 ): SurfaceDrawing | null {
-  const config = { ...DEFAULT_STYLE, ...style };
+  const config = viewConfig(style, mode);
   const how = THEMES[config.theme].globeDrawing;
   return how
     ? drawSurface(world, config, {
@@ -178,11 +198,24 @@ export function globeDrawing(
     : null;
 }
 
-export type GlobeMode = "political" | "physical" | "army" | "religion";
+export type GlobeMode =
+  "political" | "physical" | "army" | "religion" | "culture";
 
-/** Surface color of each tile, following the flat map's rules for the mode. */
-export function tilePainter(world: World, style: Style, mode: GlobeMode) {
-  const config = { ...DEFAULT_STYLE, ...style };
+/** One color per tile cannot hatch, so unknown land is striped across tiles. */
+const unknownTourism = ({ x, y }: Tile) =>
+  mod(x - Math.floor(y / 2), 3) ? CULTURE_HATCH.ground : CULTURE_HATCH.line;
+
+/**
+ * Surface color of each tile, following the flat map's rules for the mode.
+ * `source` is the empire whose tourism influence is shown, if any.
+ */
+export function tilePainter(
+  world: World,
+  style: Style,
+  mode: GlobeMode,
+  source: number | null = null,
+) {
+  const config = viewConfig(style, mode);
   const colors = viewColors(world, config, mode);
   const ice = THEMES[config.theme].globeIce;
   const terrain: Record<string, string> = {
@@ -193,6 +226,10 @@ export function tilePainter(world: World, style: Style, mode: GlobeMode) {
   };
   // A hint of shallow water keeps coastlines readable; claims stay brighter.
   const shelf = mixColor(config.oceanColor, config.ownedWaterColor, 0.2);
+  const tourism = new Map<number | null, string>();
+  if (mode === "culture")
+    for (const id of [null, ...world.civilizations.map((c) => c.id)])
+      tourism.set(id, cultureTerritory(world, source, id).fill);
   return (tile: Tile): string => {
     if (tile.feature === "FEATURE_ICE") return ice;
     if (mode === "physical")
@@ -201,6 +238,10 @@ export function tilePainter(world: World, style: Style, mode: GlobeMode) {
       if (tile.owner !== null && config.showOwnedWater)
         return claimedWater(config, colors, tile.owner);
       return tile.terrain === "TERRAIN_COAST" ? shelf : config.oceanColor;
+    }
+    if (mode === "culture") {
+      const fill = tourism.get(tile.owner) ?? CULTURE_NEUTRAL;
+      return fill === CULTURE_UNKNOWN ? unknownTourism(tile) : fill;
     }
     if (tile.owner === null) return config.unownedColor;
     if (mode === "religion")

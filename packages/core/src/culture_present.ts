@@ -8,6 +8,14 @@ import { ParseError } from "./compat.js";
 
 export const CULTURE_NEUTRAL = "#c9c5bb";
 export const CULTURE_UNKNOWN = "url(#culture-unknown)";
+/** The two tones of the pattern for unknown totals. */
+export const CULTURE_HATCH = { ground: "#dadada", line: "#858585" };
+/** Marks the empire whose outgoing influence is shown. */
+export const SOURCE_OUTLINE = {
+  stroke: "#252525",
+  "stroke-width": "2.5",
+  "stroke-dasharray": "6 3",
+};
 export function cultureSources(world: World) {
   if (!world.culture || world.culture.turn !== world.game.turn) return [];
   return world.culture.players
@@ -99,6 +107,17 @@ export function cultureExports(world: World, source: number) {
     targets: targets.length,
     knownTargets,
   };
+}
+/** Living major empires by total exported, largest first; unknown totals last. */
+export function cultureRanking(world: World) {
+  return world.civilizations
+    .filter(
+      (c) =>
+        c.kind === "major" &&
+        world.culture?.players.some((p) => p.playerId === c.id && p.alive),
+    )
+    .map((c) => ({ id: c.id, total: cultureExports(world, c.id).total }))
+    .sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || a.id - b.id);
 }
 export function cultureExportMaximum(world: World) {
   return Math.max(
@@ -192,14 +211,32 @@ export function cultureLegend(world: World, source: number | null) {
   const civ = world.civilizations.find((c) => c.id === source)!;
   return `Tourism influence from ${civ.playerName || civ.name || civ.key || `Player ${source}`} · 0–200% of target lifetime culture · darker purple = stronger · colors capped at 200% · hatched = unknown · source = own empire color with dashed outline · gray = not a target`;
 }
-export const CULTURE_PATTERN =
-  '<pattern id="culture-unknown" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#dadada"/><path d="M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6" stroke="#858585" stroke-width="1.5"/></pattern>';
+export const CULTURE_PATTERN = `<pattern id="culture-unknown" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="${CULTURE_HATCH.ground}"/><path d="M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6" stroke="${CULTURE_HATCH.line}" stroke-width="1.5"/></pattern>`;
+/**
+ * The colors of cultureSvg as CSS, for a drawing without a legend. It has to
+ * define CULTURE_PATTERN itself.
+ */
+export function cultureCss(world: World, source: number | null) {
+  const land = '[data-surface="land"]';
+  let css = `${land}{fill:${CULTURE_NEUTRAL}}`;
+  for (const { id, kind } of world.civilizations)
+    if (kind === "major")
+      css += `${land}[data-owner="${id}"]{fill:${cultureTerritory(world, source, id).fill}}`;
+  if (source !== null)
+    css += `${land}[data-owner="${source}"]{${Object.entries(SOURCE_OUTLINE)
+      .map((rule) => rule.join(":"))
+      .join(";")}}`;
+  return css;
+}
 export function cultureSvg(svg: string, world: World, source: number | null) {
   svg = svg.replace(
     /<svg\b/,
     `<svg aria-label="${escape(cultureLegend(world, source))}"`,
   );
   svg = svg.replace(/(<svg[^>]*>)/, `$1<defs>${CULTURE_PATTERN}</defs>`);
+  const sourceOutline = Object.entries(SOURCE_OUTLINE)
+    .map(([name, value]) => ` ${name}="${value}"`)
+    .join("");
   svg = svg.replace(
     /<path data-owner="([^"]+)" data-surface="(land)"([\s\S]*?)<\/path>/g,
     (path, owner) => {
@@ -213,7 +250,7 @@ export function cultureSvg(svg: string, world: World, source: number | null) {
       return path
         .replace(
           "<path ",
-          `<path data-tourism-role="${isSource ? "source" : "target"}"${isSource ? ' stroke="#252525" stroke-width="2.5" stroke-dasharray="6 3"' : ""} `,
+          `<path data-tourism-role="${isSource ? "source" : "target"}"${isSource ? sourceOutline : ""} `,
         )
         .replace(/fill="[^"]+"/, `fill="${territory.fill}"`)
         .replace(

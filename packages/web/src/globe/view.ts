@@ -31,18 +31,24 @@ import {
   drawingPoint,
   globeGrid,
   tilePainter,
+  viewConfig,
   type GlobeGrid,
   type GlobeMode,
 } from "../../../core/src/globe.js";
 import {
   DEFAULT_STYLE,
   armyGroups,
+  cultureSources,
   empireLabel,
   territoryReligion,
   type Tile,
   type World,
 } from "../../../core/src/index.js";
 import { isDark, mixColor } from "../../../core/src/color.js";
+import {
+  SOURCE_OUTLINE,
+  cultureCss,
+} from "../../../core/src/culture_present.js";
 import {
   THEMES,
   empireInk,
@@ -146,16 +152,17 @@ interface Shown {
   grid: GlobeGrid;
   style: StyleName;
   mode: GlobeMode;
+  /** What is spotlighted. The tourism view shows a source instead. */
   focus: Focus;
+  source: number | null;
 }
 const alliesOf = (world: World, id: number | null) =>
   world.civilizations
     .filter((c) => c.allianceKnown === true && c.ally === id)
     .map((c) => c.id);
-/** Hides layers of the map's drawing and fades what is out of focus. */
+/** Colors the map's drawing, hides its layers and fades what is out of focus. */
 function drawingCss(
-  world: World,
-  focus: Focus,
+  { world, mode, focus, source }: Shown,
   layers: Record<Layer, boolean>,
 ) {
   const parts: Partial<Record<Layer, string>> = {
@@ -165,7 +172,7 @@ function drawingCss(
     rivers: ".river",
     hexGrid: ".hex-grid",
   };
-  let css = "";
+  let css = mode === "culture" ? cultureCss(world, source) : "";
   for (const [layer, selector] of Object.entries(parts))
     if (!layers[layer as Layer]) css += `${selector}{display:none}`;
   if (focus?.kind === "civ") {
@@ -441,17 +448,25 @@ export class GlobeView {
       this.select(null);
       this.home(true);
     }
+    this.checkSource();
     if (surface && mode === "political")
-      this.drawing = {
-        of: { world, grid, style, mode, focus: this.focus },
-        surface,
-      };
+      this.drawing = { of: this.current(), surface };
     this.rebuild();
   }
   setMode(mode: GlobeMode) {
     this.mode = mode;
     if (this.focus?.kind === "faith") this.focus = null;
+    this.checkSource();
     this.rebuild();
+  }
+  /** Only empires with recorded influence can be picked in the tourism view. */
+  private checkSource() {
+    if (
+      this.mode === "culture" &&
+      this.focus &&
+      !cultureSources(this.world!).includes(this.focus.id!)
+    )
+      this.focus = null;
   }
   setFocus(focus: Focus) {
     this.focus = focus;
@@ -459,6 +474,10 @@ export class GlobeView {
   }
   getFocus() {
     return this.focus;
+  }
+  /** The empire whose tourism influence is shown, if any. */
+  getSource() {
+    return this.mode === "culture" ? (this.focus?.id ?? null) : null;
   }
   getLayers() {
     return { ...this.layers };
@@ -472,6 +491,16 @@ export class GlobeView {
         this.rebuild();
   }
 
+  private current(): Shown {
+    return {
+      world: this.world!,
+      grid: this.grid!,
+      style: this.style,
+      mode: this.mode,
+      focus: this.mode === "culture" ? null : this.focus,
+      source: this.getSource(),
+    };
+  }
   private shown: Shown | null = null;
   private building = false;
   private stale = false;
@@ -486,13 +515,7 @@ export class GlobeView {
     try {
       while (this.stale && this.world && this.grid) {
         this.stale = false;
-        const next: Shown = {
-          world: this.world,
-          grid: this.grid,
-          style: this.style,
-          mode: this.mode,
-          focus: this.focus,
-        };
+        const next = this.current();
         const surface = this.drawingFor(next);
         if (!surface) this.compose(next, null);
         else {
@@ -500,7 +523,7 @@ export class GlobeView {
           try {
             hang = await this.drape.load(
               surface,
-              drawingCss(next.world, next.focus, this.layers),
+              drawingCss(next, this.layers),
             );
           } catch {
             // Without the drawing, tiles still have their plain colors.
@@ -535,14 +558,16 @@ export class GlobeView {
 
   private compose(next: Shown, hang: (() => void) | null) {
     this.shown = next;
-    const { world, grid, style, mode, focus } = next;
-    const config: any = { ...DEFAULT_STYLE, ...STYLES[style] };
+    const { world, grid, style, mode, focus, source } = next;
+    const config = viewConfig(STYLES[style], mode);
     const theme = THEMES[style];
     const stage = STAGES[style];
     const drawing = theme.globeDrawing;
     const flat = drawing === "flat";
     const civs = viewColors(world, config, mode);
-    const paint = tilePainter(world, config, mode);
+    const paint = tilePainter(world, config, mode, source);
+    /** Land shows a measurement, so labels have to suit any color. */
+    const measured = mode === "religion" || mode === "culture";
     const kept = focus?.kind === "civ" ? alliesOf(world, focus.id) : [];
     const inFocus = (owner: number | null) =>
       focus?.kind !== "civ" || owner === focus.id || kept.includes(owner!);
@@ -576,6 +601,15 @@ export class GlobeView {
         rock: theme.rock,
         leaf: theme.leaf,
         bright: theme.globeBright,
+        landBorder:
+          mode === "culture"
+            ? (id) =>
+                id !== source
+                  ? config.borderColor
+                  : isDark(config.borderColor)
+                    ? theme.pale
+                    : SOURCE_OUTLINE.stroke
+            : undefined,
       },
       // Terrain view leaves out territory, as the flat map does.
       { borders: mode !== "physical", drawing },
@@ -598,7 +632,8 @@ export class GlobeView {
     this.sheet.material = hang
       ? (this.grounds.paper as MeshLambertMaterial)
       : this.bare;
-    const light = LIGHT[drawing ?? "modeled"];
+    // Tourism has a color scale to match, so nothing may brighten its land.
+    const light = LIGHT[drawing ?? (mode === "culture" ? "raised" : "modeled")];
     this.key.color.set(light.warm);
     this.key.intensity = light.key;
     this.fill.color.set(light.cool);
@@ -628,7 +663,7 @@ export class GlobeView {
             theme,
             under(Math.floor(place.x / 2), place.y / 3),
             civs.line.get(place.owner)!,
-            mode === "religion",
+            measured,
           )
         : { color: theme.globe.name, halo: theme.globe.nameHalo };
       const { geometry, texture, tiles } = nameplate(
@@ -674,7 +709,7 @@ export class GlobeView {
     if (drawing)
       for (const marker of this.markers) {
         marker.land = under(...marker.tile);
-        marker.ink = labelInk(theme, marker.land, mode === "religion");
+        marker.ink = labelInk(theme, marker.land, measured);
       }
     for (const marker of this.markers)
       marker.faded =
