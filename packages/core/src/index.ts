@@ -1,4 +1,4 @@
-import { validateReligion } from "./religion.js";
+import { religionAvailability, validateReligion } from "./religion.js";
 import * as p from "./compat.js";
 import * as saves from "./save.js";
 import * as extraction from "./extract.js";
@@ -147,6 +147,18 @@ export function renderSvg(
     options.interactive ?? false,
   );
   return culture ? cultureSvg(svg, world, perspective ?? null) : svg;
+}
+/** Why a valid world cannot be drawn in this mode, or null. Draws nothing. */
+export function modeProblem(world: World, mode: string): string | null {
+  try {
+    if (mode === "physical") return renderer.terrainAvailability(world);
+    if (mode === "religion") return religionAvailability(world);
+    if (mode === "army") armyGroups(world);
+    if (mode === "culture") culturePerspective(world);
+    return null;
+  } catch (error) {
+    return (error as Error).message;
+  }
 }
 export function armyGroups(world: World) {
   return [...renderer.army_groups(p.wrapJson(world))].map(([key, units]) => ({

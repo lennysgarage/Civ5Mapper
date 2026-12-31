@@ -97,7 +97,7 @@ self.onmessage = async (event) => {
       send(id, {
         world,
         session: snapshot(),
-        resetView: true,
+        resetView: !inputs.keepView,
       });
     } else if (action === "load-replay") {
       const file = inputs.file,

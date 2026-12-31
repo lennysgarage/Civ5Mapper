@@ -1,13 +1,28 @@
 import "./app.css";
 import viewerCss from "../../../assets/viewer.css?raw";
 import viewerJs from "../../../dist/viewer/viewer.js?raw";
-import { renderHtml } from "../../core/src/html.js";
-import { interfaceCss } from "../../core/src/presentation.js";
+import {
+  pageWorld,
+  renderHtml,
+  renderView,
+  viewerStyle,
+} from "../../core/src/html.js";
+import {
+  surfaceDrawing,
+  type SurfaceDrawing,
+} from "../../core/src/cartography.js";
+import { THEMES, interfaceCss } from "../../core/src/presentation.js";
 import { STYLES } from "../../core/src/styles.js";
-import { renderSvg, captionText, type World } from "../../core/src/index.js";
+import {
+  renderSvg,
+  captionText,
+  modeProblem,
+  type World,
+} from "../../core/src/index.js";
 import { metadataNeeds } from "../../core/src/browser_metadata.js";
 const el = (id: string) => document.getElementById(id) as any;
 const assets = { css: viewerCss, js: viewerJs };
+/** What the worker holds. Null with a world open means the drawn example. */
 let session: any = null;
 type View = "map" | "globe";
 /** The globe opens unless the address asks for the map. */
@@ -132,7 +147,11 @@ async function loadGlobe() {
   }
   return globe;
 }
-function drawGlobe(world: World, resetView = false) {
+function drawGlobe(
+  world: World,
+  resetView = false,
+  surface?: SurfaceDrawing | null,
+) {
   document.body.classList.add("globe-view");
   if (resetView) el("inputs").open = false;
   el("viewer").hidden = true;
@@ -146,6 +165,7 @@ function drawGlobe(world: World, resetView = false) {
     currentReplay && el("captions").checked
       ? captionText(notes, world, STYLES[style])
       : null,
+    surface,
   );
   drawn.globe = world;
   resetPending.globe = false;
@@ -157,13 +177,14 @@ function draw(
   selectedMode?: string,
   ready?: () => void,
   resetLayers = false,
+  shipped: Shipped = {},
 ) {
   const other = view === "globe" ? "map" : "globe";
   drawn[other] = null;
   resetPending[other] ||= resetView;
   layersPending ||= resetLayers;
   if (view === "globe") {
-    drawGlobe(world, resetView);
+    drawGlobe(world, resetView, shipped.surface);
     // Like the map's load event, this waits for the caller to store the world.
     if (ready) queueMicrotask(ready);
   } else
@@ -173,6 +194,7 @@ function draw(
       selectedMode,
       ready,
       layersPending,
+      shipped.page,
     );
 }
 async function setView(next: View) {
@@ -217,37 +239,34 @@ function mount(
   selectedMode?: string,
   ready?: () => void,
   resetLayers = false,
+  page?: string,
 ) {
-  const style = {
-    ...STYLES[el("style").value],
-    armyIcons: "detailed",
-    showMilitarySummary: true,
-  };
-  let documentText = renderHtml(
-    world,
-    assets,
-    style,
-    el("playback").hidden ? "political" : el("replay-mode").value,
-  );
-  if (currentReplay && el("captions").checked) {
-    const svg = renderSvg(world, STYLES[el("style").value], {
-      mode: el("replay-mode").value,
-      captions: captionText(notes, world, style),
-      interactive: true,
-    });
-    documentText = documentText.replace(
-      new RegExp(
-        `(<template id="map-${el("replay-mode").value}">)[\\s\\S]*?(</template>)`,
-      ),
-      (_all, a, b) => a + svg + b,
-    );
-  }
+  const name = el("style").value,
+    style = viewerStyle(name);
+  const replayMode = el("replay-mode").value;
+  const captions =
+    currentReplay && el("captions").checked
+      ? captionText(notes, world, style)
+      : null;
+  const drawView = (mode: string) =>
+    captions && mode === replayMode
+      ? renderSvg(world, STYLES[name], { mode, captions, interactive: true })
+      : renderView(world, style, mode);
   const viewer = el("viewer");
   const previous = resetView
     ? null
     : viewer.contentWindow?.civmapperViewer?.getState();
   if (previous && resetLayers) delete previous.layers;
   if (previous && selectedMode) previous.mode = selectedMode;
+  // Open on the view that restoreState will ask for, so only that is drawn.
+  const mode =
+    previous && !modeProblem(world, previous.mode)
+      ? previous.mode
+      : el("playback").hidden
+        ? "political"
+        : replayMode;
+  const documentText =
+    page ?? renderHtml(world, assets, style, mode, undefined, drawView);
   el("replay-mode").querySelector('[value="physical"]').disabled =
     !world.tiles.every(
       (t) => typeof t.terrain === "string" && t.terrain.length > 0,
@@ -262,6 +281,7 @@ function mount(
     });
     ready?.();
   };
+  viewer.drawView = drawView;
   viewer.srcdoc = documentText;
   viewer.hidden = false;
   drawn.map = world;
@@ -301,16 +321,25 @@ async function receive(event: MessageEvent) {
   await new Promise<void>((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
   );
-  let fallback = "";
+  const fallback = await readyView();
+  if (data.id !== active) return;
+  present(data, fallback);
+}
+/** Loads the globe if it is open. Without WebGL, says so and opens the map. */
+async function readyView() {
   if (view === "globe")
     try {
       await loadGlobe();
     } catch (error) {
       view = "map";
       chrome();
-      fallback = `${(error as Error).message} Showing the map instead.`;
+      return `${(error as Error).message} Showing the map instead.`;
     }
-  if (data.id !== active) return;
+  return "";
+}
+/** Puts a loaded world on screen, or keeps the last one if that fails. */
+function present(data: any, fallback: string, shipped?: Shipped) {
+  const token = active;
   const previous = { world: currentWorld, replay: currentReplay, turns, notes };
   try {
     if (data.replay) {
@@ -324,14 +353,15 @@ async function receive(event: MessageEvent) {
       el("playback").hidden = true;
     }
     notes = data.notes ?? [];
-    draw(data.world, data.resetView, undefined, () => {
-      if (data.id !== active) return;
+    const ready = () => {
+      if (token !== active) return;
       setBusy(false);
       if (fallback) message(fallback);
       else summarize(data.world);
-    });
+    };
+    draw(data.world, data.resetView, undefined, ready, false, shipped);
     currentWorld = data.world;
-    if (data.session) session = data.session;
+    if (data.session !== undefined) session = data.session;
     else if (session) session.world = currentWorld;
     el("turn-label").textContent = `Turn ${currentWorld.game.turn}`;
     const needs = metadataNeeds(currentWorld);
@@ -357,12 +387,86 @@ async function receive(event: MessageEvent) {
     stop();
   }
 }
+/** What the build drew of the example; see scripts/prepare_example.ts. */
+interface Shipped {
+  /** The finished map page. */
+  page?: string;
+  /** The globe's surface, in styles that have one. */
+  surface?: SurfaceDrawing | null;
+}
+/** Runs a fetch of example files that Cancel can stop. */
+async function fetchExample<T>(
+  work: (get: (name: string) => Promise<Response>) => Promise<T>,
+): Promise<T> {
+  const controller = new AbortController();
+  exampleFetch = controller;
+  try {
+    return await work(async (name) => {
+      const response = await fetch(new URL(`examples/${name}`, assetBase), {
+        signal: controller.signal,
+      });
+      if (!response.ok)
+        throw new Error("Could not load the example save. Please try again.");
+      return response;
+    });
+  } finally {
+    if (exampleFetch === controller) exampleFetch = null;
+  }
+}
+/** The whole example, for whatever the drawn files leave out. */
+const exampleFile = () =>
+  fetchExample(async (get) => ({
+    name: "turn-132.json",
+    bytes: await (await get("turn-132.json")).arrayBuffer(),
+  }));
+/** The example as the build drew it for one view and style. */
+const drawnExample = (view: View, style: string) =>
+  fetchExample(async (get): Promise<{ world: World } & Shipped> => {
+    if (view === "map") {
+      const page = await (await get(`turn-132/map-${style}.txt`)).text();
+      return { world: pageWorld(page), page };
+    }
+    const json = async (name: string) =>
+      (await get(`turn-132/${name}.json`)).json();
+    const [world, surface] = await Promise.all([
+      json("world"),
+      THEMES[style].globeDrawing ? json(`globe-${style}`) : null,
+    ]);
+    return { world, surface: surface && surfaceDrawing(surface) };
+  });
+/**
+ * The drawn files hold the default settings. The dev server skips them: they
+ * would hide changes to the drawing code until its next start.
+ */
+const canUseDrawn = (i: Awaited<ReturnType<typeof inputs>>) =>
+  !import.meta.env.DEV &&
+  i.playerNames &&
+  i.bundledMetadata &&
+  !i.ruleset &&
+  !i.localization;
+async function openDrawnExample(token: number) {
+  const style = el("style").value;
+  const files = drawnExample(view, style);
+  // Awaited below. Without this, a failure while the globe loads is unhandled.
+  files.catch(() => {});
+  const fallback = await readyView();
+  if (token !== active) return;
+  const { world, ...shipped } = await (fallback
+    ? drawnExample("map", style)
+    : files);
+  if (token !== active) return;
+  present(
+    { world, session: null, resetView: true },
+    fallback,
+    el("style").value === style ? shipped : undefined,
+  );
+}
 async function loadSave(selected?: File | "example") {
   if (busy) return;
   const example = selected === "example";
-  let f: File | undefined = example
+  const f: File | undefined = example
     ? undefined
-    : (selected ?? el("save").files[0]);
+    : ((selected as File) ?? el("save").files[0]);
   if (!example && !f) return;
   if (f && !/\.(civ5save|json)$/i.test(f.name)) {
     message("Choose a .Civ5Save or normalized JSON file.");
@@ -377,36 +481,23 @@ async function loadSave(selected?: File | "example") {
   const token = (active = ++sequence);
   setBusy(true);
   message(example ? "Fetching turn 132 example…" : "Reading files…");
-  const controller = example ? new AbortController() : null;
-  exampleFetch = controller;
   try {
-    if (example) {
-      const response = await fetch(
-        new URL("examples/turn-132.json", assetBase),
-        {
-          signal: controller!.signal,
-        },
-      );
-      if (!response.ok)
-        throw new Error("Could not load the example save. Please try again.");
-      f = new File([await response.blob()], "turn-132.json");
-      if (token !== active) return;
-      if (f.size > 64 * 1024 * 1024) throw new Error("Save exceeds 64 MiB");
-    }
-    const i = await inputs(),
-      bytes = await f!.arrayBuffer();
+    const i = await inputs();
     if (token !== active) return;
-    request(example ? "load-example" : "load-save", {
-      ...i,
-      file: { name: f!.name, bytes },
-    });
+    if (example && canUseDrawn(i)) {
+      await openDrawnExample(token);
+      return;
+    }
+    const file = f
+      ? { name: f.name, bytes: await f.arrayBuffer() }
+      : await exampleFile();
+    if (token !== active) return;
+    request(example ? "load-example" : "load-save", { ...i, file });
   } catch (e) {
     if (token === active) {
       setBusy(false);
       message((e as Error).message);
     }
-  } finally {
-    if (exampleFetch === controller) exampleFetch = null;
   }
 }
 function download(data: any, name: string, type = "application/json") {
@@ -529,9 +620,21 @@ el("play").onclick = () => {
     go(n);
   }, duration);
 };
-el("download-json").onclick = () => {
-  if (currentWorld)
-    download(JSON.stringify(currentWorld, null, 2), "civmapper-world.json");
+el("download-json").onclick = async () => {
+  if (!currentWorld) return;
+  let world = currentWorld;
+  // The drawn example leaves out what no view shows.
+  if (!session)
+    try {
+      message("Fetching the full example…");
+      const { bytes } = await exampleFile();
+      world = JSON.parse(new TextDecoder().decode(bytes)).world;
+      if (!busy) summarize(world);
+    } catch (error) {
+      message((error as Error).message);
+      return;
+    }
+  download(JSON.stringify(world, null, 2), "civmapper-world.json");
 };
 el("download-replay").onclick = () => {
   if (currentReplay)
@@ -553,7 +656,16 @@ for (const id of ["ruleset", "localization", "bundled-metadata"])
       setBusy(true);
       try {
         const i = await inputs();
-        if (token === active) request("update-metadata", i);
+        // The worker has yet to see an example that opened already drawn, with
+        // its player names.
+        const load = !session && {
+          file: await exampleFile(),
+          playerNames: true,
+          keepView: true,
+        };
+        if (token !== active) return;
+        if (load) request("load-example", { ...i, ...load });
+        else request("update-metadata", i);
       } catch (error) {
         if (token === active) {
           setBusy(false);

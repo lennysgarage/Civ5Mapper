@@ -2,7 +2,7 @@ __pycache__/
 *.pyc
 *.Civ5Save
 !examples/turn-132.Civ5Save
-assets/examples/turn-132.json
+assets/examples/
 *.Civ5Replay
 *.Civ5Map
 artifacts/

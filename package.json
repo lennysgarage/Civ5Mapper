@@ -19,6 +19,7 @@
     "dist/core",
     "dist/viewer",
     "assets",
+    "!assets/examples/turn-132",
     "LICENSE",
     "NOTICE",
     "third_party"

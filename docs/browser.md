@@ -50,11 +50,20 @@ See Cloudflare's [static assets guide](https://developers.cloudflare.com/workers
 The welcome screen offers **Load example**, a multiplayer world prepared during
 `npm run build` and `npm run dev`. The source save at
 `examples/turn-132.Civ5Save` stays in the repository and is excluded from the
-deployed site. Only generated `examples/turn-132.json` is fetched, from the same
-static host when clicked. It includes the decoded world and a copy enriched with
-default metadata, avoiding save decoding and database loading on the default
-path while preserving custom metadata settings and cancellation. Opening or
-reloading the app does not fetch or load the example.
+deployed site. Only files generated from it are fetched, from the same static
+host when clicked. Opening or reloading the app does not fetch or load the example.
+
+With default settings the example opens already drawn, from `examples/turn-132/`:
+`map-<style>.txt` is the finished map page, and the globe takes `world.json` and,
+in styles that wrap the map's drawing, `globe-<style>.json`. Those files leave out
+data that no view shows. Whatever needs it loads `examples/turn-132.json` instead,
+which has the decoded world and a copy enriched with default metadata: hidden player
+names, custom databases, metadata changes and the World JSON download. The dev
+server always uses that file and draws live, since the drawn files would not follow
+edits to the drawing code. Use `npm run build` and `npm run preview` to see them.
+
+The map page holds only the view that is open. The others are drawn when first
+opened. Maps exported by the CLI are single files with every view in them.
 
 Saves, normalized JSON, optional ruleset/localization databases, base maps and
 owner mappings are read through browser file inputs. Saves and databases each
